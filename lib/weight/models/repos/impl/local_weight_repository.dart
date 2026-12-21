@@ -14,6 +14,9 @@ class LocalWeightRepository {
   static const String settingsKey = 'pushlog.weight.settings';
   static const String resetPendingKey = 'pushlog.weight.reset_pending';
 
+  /// The account whose data is on screen right now.
+  String get scope => scopeResolver();
+
   /// True while a reset has cleared this device but not yet the cloud.
   bool get resetPending => storage.getString(_scoped(resetPendingKey)) != null;
 

@@ -4,6 +4,11 @@ import 'package:pushlog/weight/models/data/weight_entry.dart';
 import 'package:pushlog/weight/models/data/weight_settings.dart';
 
 abstract class WeightRepository {
+  /// What this device already holds, readable without waiting on the network.
+  List<WeightEntry> get cachedEntries;
+
+  WeightSettings get cachedSettings;
+
   Future<Either<ApplicationError, List<WeightEntry>>> loadEntries();
 
   Future<Either<ApplicationError, WeightEntry>> saveEntry(WeightEntry entry);

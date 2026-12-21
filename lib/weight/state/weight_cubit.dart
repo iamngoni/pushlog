@@ -11,13 +11,23 @@ class WeightCubit extends Cubit<WeightState> {
   final WeightRepository _repository;
 
   Future<void> load() async {
-    emit(state.copyWith(isLoading: true));
+    // The device copy first, so the saved unit and today's weight are right
+    // even when the network is slow or missing.
+    emit(
+      state.copyWith(
+        isLoading: true,
+        settings: _repository.cachedSettings,
+        entries: _repository.cachedEntries,
+      ),
+    );
     final settings = await _repository.loadSettings();
+    if (isClosed) return;
+    emit(state.copyWith(settings: settings));
     final entries = await _repository.loadEntries();
+    if (isClosed) return;
     emit(
       state.copyWith(
         isLoading: false,
-        settings: settings,
         entries: entries.getOrElse(() => state.entries),
       ),
     );
@@ -33,6 +43,7 @@ class WeightCubit extends Cubit<WeightState> {
       ),
     );
     return saved.fold((_) => false, (entry) {
+      if (isClosed) return true;
       final next = [
         for (final item in state.entries)
           if (item.recordedOn != entry.recordedOn) item,
@@ -48,17 +59,20 @@ class WeightCubit extends Cubit<WeightState> {
   }
 
   Future<void> updateSettings(WeightSettings settings) async {
-    final saved = await _repository.saveSettings(settings);
-    saved.fold(
-      (_) => emit(state.copyWith(settings: settings.copyWith(dirty: true))),
-      (value) => emit(state.copyWith(settings: value)),
-    );
+    // Shown straight away, so a second change builds on this one instead of
+    // on the settings from before it.
+    final pending = settings.copyWith(dirty: true);
+    emit(state.copyWith(settings: pending));
+    final saved = await _repository.saveSettings(pending);
+    if (isClosed || state.settings != pending) return;
+    saved.fold((_) {}, (value) => emit(state.copyWith(settings: value)));
   }
 
   Future<void> loadBoard() async {
     final result = await _repository.loadFriendsBoard(
       asOf: localDayKey(DateTime.now()),
     );
+    if (isClosed) return;
     result.fold(
       (error) => emit(state.copyWith(boardError: error.message)),
       (board) => emit(state.copyWith(board: board, clearBoardError: true)),
@@ -67,6 +81,7 @@ class WeightCubit extends Cubit<WeightState> {
 
   Future<void> reset() async {
     await _repository.reset();
+    if (isClosed) return;
     emit(const WeightState());
   }
 }

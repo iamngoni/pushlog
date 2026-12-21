@@ -5,6 +5,15 @@ import 'package:pushlog/weight/models/data/weight_settings.dart';
 const int gramsPerKilogram = 1000;
 const double gramsPerPound = 453.59237;
 
+/// The Worker rejects anything at or above 500 kg. Below 1 kg is a typo.
+const int minWeightGrams = 1000;
+const int maxWeightGrams = 499999;
+
+/// Reads a typed weight. Many locales, South Africa included, put a comma on
+/// the decimal keypad.
+double? parseWeight(String text) =>
+    double.tryParse(text.trim().replaceAll(',', '.'));
+
 int kilogramsToGrams(double kilograms) =>
     (kilograms * gramsPerKilogram).round();
 
@@ -56,7 +65,13 @@ String weekStartKey(String dayKey) {
     int.parse(parts[1]),
     int.parse(parts[2]),
   );
-  final monday = date.subtract(Duration(days: date.weekday - 1));
+  // Calendar arithmetic, not a 24-hour Duration: a clock change inside the
+  // week would otherwise land on the wrong day.
+  final monday = DateTime(
+    date.year,
+    date.month,
+    date.day - (date.weekday - 1),
+  );
   return localDayKey(monday);
 }
 

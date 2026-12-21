@@ -33,6 +33,7 @@ class LogWeightSheet extends StatefulWidget {
 class LogWeightSheetState extends State<LogWeightSheet> {
   final controller = TextEditingController();
   String? errorText;
+  bool isSaving = false;
 
   @override
   void initState() {
@@ -55,17 +56,35 @@ class LogWeightSheetState extends State<LogWeightSheet> {
   }
 
   Future<void> save() async {
+    // A second tap would pop the page underneath the sheet.
+    if (isSaving) return;
     final cubit = context.read<WeightCubit>();
-    final parsed = double.tryParse(controller.text.trim());
+    final parsed = parseWeight(controller.text);
     if (parsed == null || parsed <= 0) {
       setState(() => errorText = 'Enter a weight above zero.');
       return;
     }
-    final grams = displayToGrams(parsed, cubit.state.settings.unit);
+    final unit = cubit.state.settings.unit;
+    final grams = displayToGrams(parsed, unit);
+    if (grams < minWeightGrams || grams > maxWeightGrams) {
+      setState(
+        () => errorText = unit == WeightUnit.kg
+            ? 'Enter a weight between 1 and 499 kg.'
+            : 'Enter a weight between 3 and 1102 lb.',
+      );
+      return;
+    }
+    setState(() {
+      errorText = null;
+      isSaving = true;
+    });
     final saved = await cubit.logToday(grams);
     if (!mounted) return;
     if (!saved) {
-      setState(() => errorText = 'Could not save that weight.');
+      setState(() {
+        errorText = 'Could not save that weight.';
+        isSaving = false;
+      });
       return;
     }
     Navigator.of(context).pop();
@@ -105,7 +124,7 @@ class LogWeightSheetState extends State<LogWeightSheet> {
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp('[0-9.]')),
+              FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
             ],
             decoration: InputDecoration(
               labelText: unit == WeightUnit.kg ? 'Kilograms' : 'Pounds',

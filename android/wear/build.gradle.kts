@@ -29,8 +29,8 @@ android {
         applicationId = "za.co.codecraftsolutions.pushlog"
         minSdk = 30
         targetSdk = 36
-        versionCode = 360110026
-        versionName = "1.1.0"
+        versionCode = 360120027
+        versionName = "1.2.0"
     }
 
     signingConfigs {

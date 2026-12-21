@@ -142,6 +142,24 @@ pub fn rank_friends(mut rows: Vec<FriendWeighInSummary>) -> Vec<FriendWeighInSum
     rows
 }
 
+/// The board day to use for a client's `asOf`.
+///
+/// One day either side of the server's UTC date covers every time zone. Any
+/// other day falls back to today, so a friend cannot walk the window through
+/// someone's past weigh-ins.
+fn board_day(requested: Option<CalendarDayKey>, today: CalendarDayKey) -> CalendarDayKey {
+    let earliest = shift_day_key(today.as_str(), -1);
+    let latest = shift_day_key(today.as_str(), 1);
+    match (requested, earliest, latest) {
+        (Some(day), Some(earliest), Some(latest))
+            if day.as_str() >= earliest.as_str() && day.as_str() <= latest.as_str() =>
+        {
+            day
+        }
+        _ => today,
+    }
+}
+
 fn summary_json(row: &FriendWeighInSummary) -> serde_json::Value {
     let mut value = serde_json::json!({
         "uid": row.uid,
@@ -354,11 +372,11 @@ pub async fn get_friends_board(
     user: &AuthenticatedUser,
 ) -> ApiResult<serde_json::Value> {
     let url = request.url().map_err(|_| ApiError::internal())?;
-    let as_of = url
+    let requested = url
         .query_pairs()
         .find(|(key, _)| key == "asOf")
-        .and_then(|(_, value)| CalendarDayKey::parse(&value))
-        .unwrap_or_else(today_key);
+        .and_then(|(_, value)| CalendarDayKey::parse(&value));
+    let as_of = board_day(requested, today_key());
     let window_start =
         shift_day_key(as_of.as_str(), -WINDOW_DAYS).ok_or_else(ApiError::internal)?;
     let rows = db
@@ -465,6 +483,21 @@ mod tests {
         assert!(validate_weight_grams(0).is_err());
         assert!(validate_weight_grams(500_000).is_err());
         assert_eq!(validate_weight_grams(72_500).unwrap(), 72_500);
+    }
+
+    #[test]
+    fn board_day_allows_time_zones_but_not_history() {
+        let day = |value: &str| CalendarDayKey::parse(value).unwrap();
+        let resolve = |value: &str| {
+            board_day(Some(day(value)), day("2026-10-01"))
+                .as_str()
+                .to_string()
+        };
+        assert_eq!(resolve("2026-09-30"), "2026-09-30");
+        assert_eq!(resolve("2026-10-02"), "2026-10-02");
+        assert_eq!(resolve("2026-09-29"), "2026-10-01");
+        assert_eq!(resolve("2026-10-03"), "2026-10-01");
+        assert_eq!(board_day(None, day("2026-10-01")).as_str(), "2026-10-01");
     }
 
     #[test]

@@ -34,6 +34,31 @@ void main() {
     await cubit.close();
   });
 
+  testWidgets('a comma decimal is a decimal, not dropped', (tester) async {
+    final repo = MemoryWeightRepository();
+    final cubit = WeightCubit(repo);
+    await pumpSheet(tester, cubit);
+    await tester.enterText(find.byType(TextField), '80,4');
+    await tester.tap(find.text('Save weight'));
+    await tester.pump();
+    expect(repo.entries.single.weightGrams, 80400);
+    await cubit.close();
+  });
+
+  testWidgets('a weight the Worker would refuse is not saved', (tester) async {
+    final repo = MemoryWeightRepository();
+    final cubit = WeightCubit(repo);
+    await pumpSheet(tester, cubit);
+    for (final typed in ['804', '0.0001']) {
+      await tester.enterText(find.byType(TextField), typed);
+      await tester.tap(find.text('Save weight'));
+      await tester.pump();
+      expect(repo.entries, isEmpty);
+      expect(find.textContaining('between 1 and 499 kg'), findsOneWidget);
+    }
+    await cubit.close();
+  });
+
   testWidgets('opening today prefills the saved display value', (tester) async {
     final repo = MemoryWeightRepository();
     final cubit = WeightCubit(repo);

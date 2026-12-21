@@ -10,6 +10,12 @@ class MemoryWeightRepository implements WeightRepository {
   bool failBoard = false;
 
   @override
+  List<WeightEntry> get cachedEntries => List.of(entries);
+
+  @override
+  WeightSettings get cachedSettings => settings;
+
+  @override
   List<Map<String, dynamic>> exportEntries() =>
       entries.map((entry) => entry.toJson()).toList();
 

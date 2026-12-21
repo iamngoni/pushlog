@@ -62,7 +62,7 @@ Data linked to the user, used only for **App Functionality**:
 | Name | Sign-in display name, when supplied by Apple or Google |
 | Email Address | Authentication and account support |
 | User ID | Firebase UID and Pushlog username |
-| Health | Latest heart-rate and active-calorie summaries saved with a live session |
+| Health | Body weight the user chooses to log, plus latest heart-rate and active-calorie summaries saved with a live session |
 | Fitness | Workout counts, sessions, duration, plan and progress |
 | Device ID | Push messaging token registered to the account |
 | Other User Content | A safety report submitted about another profile |
@@ -93,8 +93,8 @@ App Review notes:
 ## Google Play Data safety answers
 
 - Data collected: personal info (name, email, user IDs), health and fitness
-  (workout activity plus saved latest heart-rate and active-calorie session
-  summaries), app info and performance (crash logs, diagnostics, and limited
+  (workout activity, optional body-weight entries, plus saved latest heart-rate
+  and active-calorie session summaries), app info and performance (crash logs, diagnostics, and limited
   performance traces), user-generated content (safety reports), and device or
   other IDs (push token).
 - Data shared: **No**, when completing the form under Google's service-provider
@@ -113,6 +113,7 @@ Health apps declaration:
 
 - App category: **Activity and fitness**.
 - Features: push-up workout logging, training plans, fitness progress, optional
+  body-weight logging with opt-in sharing to accepted friends, optional
   live heart-rate display from Wear OS / Apple Watch, and optional workout
   export to Health Connect / Apple Health.
 - Health Connect types: write Exercise Session, Heart Rate, and Total Calories

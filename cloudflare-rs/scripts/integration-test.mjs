@@ -443,8 +443,12 @@ try {
   assert.equal(replaced.body.entries[0].recordedOn, "2026-07-01");
   assert.equal(replaced.body.entries[0].weightGrams, 73000);
 
+  // The board only answers for today, so its fixtures move with the clock.
+  const dayKey = (daysAgo) =>
+    new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+  const boardPath = `/v1/weight/friends?asOf=${dayKey(0)}`;
   const hiddenBeforeShare = await request(
-    "/v1/weight/friends?asOf=2026-09-27",
+    boardPath,
     { uid: "alice" },
   );
   assert.deepEqual(hiddenBeforeShare.body.entries, []);
@@ -462,12 +466,12 @@ try {
   await request("/v1/weight/entries", {
     uid: "bob",
     method: "PUT",
-    body: { recordedOn: "2026-09-02", weightGrams: 80000 },
+    body: { recordedOn: dayKey(25), weightGrams: 80000 },
   });
   await request("/v1/weight/entries", {
     uid: "bob",
     method: "PUT",
-    body: { recordedOn: "2026-09-21", weightGrams: 80100 },
+    body: { recordedOn: dayKey(6), weightGrams: 80100 },
   });
   await request("/v1/weight/settings", {
     uid: "alice",
@@ -482,14 +486,14 @@ try {
   await request("/v1/weight/entries", {
     uid: "alice",
     method: "PUT",
-    body: { recordedOn: "2026-09-01", weightGrams: 70000 },
+    body: { recordedOn: dayKey(26), weightGrams: 70000 },
   });
   await request("/v1/weight/entries", {
     uid: "alice",
     method: "PUT",
-    body: { recordedOn: "2026-09-20", weightGrams: 69600 },
+    body: { recordedOn: dayKey(7), weightGrams: 69600 },
   });
-  const ranked = await request("/v1/weight/friends?asOf=2026-09-27", {
+  const ranked = await request(boardPath, {
     uid: "alice",
   });
   assert.deepEqual(
@@ -511,7 +515,7 @@ try {
       shareLatestWeight: true,
     },
   });
-  const withLatest = await request("/v1/weight/friends?asOf=2026-09-27", {
+  const withLatest = await request(boardPath, {
     uid: "alice",
   });
   assert.equal(withLatest.body.entries[0].latestWeightGrams, 80100);
@@ -529,14 +533,20 @@ try {
   await request("/v1/weight/entries", {
     uid: "charlie",
     method: "PUT",
-    body: { recordedOn: "2026-09-01", weightGrams: 70000 },
+    body: { recordedOn: dayKey(26), weightGrams: 70000 },
   });
   await request("/v1/weight/entries", {
     uid: "charlie",
     method: "PUT",
-    body: { recordedOn: "2026-09-20", weightGrams: 69000 },
+    body: { recordedOn: dayKey(7), weightGrams: 69000 },
   });
-  const withoutStranger = await request("/v1/weight/friends?asOf=2026-09-27", {
+  const pastWindow = await request(
+    `/v1/weight/friends?asOf=${dayKey(20)}`,
+    { uid: "alice" },
+  );
+  assert.notEqual(pastWindow.body.asOf, dayKey(20));
+
+  const withoutStranger = await request(boardPath, {
     uid: "alice",
   });
   assert.equal(

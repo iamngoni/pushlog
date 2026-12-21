@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
 import 'package:pushlog/core/services/storage_service.dart';
 import 'package:pushlog/weight/models/data/weight_entry.dart';
+import 'package:pushlog/weight/models/data/weight_settings.dart';
 import 'package:pushlog/weight/models/repos/impl/cloud_weight_repository.dart';
 import 'package:pushlog/weight/models/repos/impl/local_weight_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -117,12 +118,17 @@ void main() {
 
   test('a day logged while the pull is in flight survives the merge', () async {
     final fetch = Completer<Map<String, dynamic>>();
-    when(() => api.get('/v1/weight/entries')).thenAnswer((_) => fetch.future);
+    final fetchStarted = Completer<void>();
+    when(() => api.get('/v1/weight/entries')).thenAnswer((_) {
+      fetchStarted.complete();
+      return fetch.future;
+    });
     when(
       () => api.put('/v1/weight/entries', body: any(named: 'body')),
     ).thenAnswer((_) async => {'updatedAt': '2026-09-27T09:00:00Z'});
 
     final loading = repository.loadEntries();
+    await fetchStarted.future;
     await repository.saveEntry(_entry('2026-09-27', 72000));
     fetch.complete(_remote([_entry('2026-09-20', 71000)]));
     final result = await loading;
@@ -133,6 +139,88 @@ void main() {
       local.loadEntries().map((entry) => entry.recordedOn),
       ['2026-09-20', '2026-09-27'],
     );
+  });
+
+  test('a slow pull never lands in the next account', () async {
+    final fetch = Completer<Map<String, dynamic>>();
+    final fetchStarted = Completer<void>();
+    when(() => api.get('/v1/weight/entries')).thenAnswer((_) {
+      fetchStarted.complete();
+      return fetch.future;
+    });
+
+    final loading = repository.loadEntries();
+    await fetchStarted.future;
+    scope = 'uid-2';
+    fetch.complete(_remote([_entry('2026-09-20', 71000)]));
+    await loading;
+
+    expect(local.loadEntries(), isEmpty);
+  });
+
+  test('a reset during a pull is not undone by it', () async {
+    final fetch = Completer<Map<String, dynamic>>();
+    final fetchStarted = Completer<void>();
+    when(() => api.get('/v1/weight/entries')).thenAnswer((_) {
+      fetchStarted.complete();
+      return fetch.future;
+    });
+    when(() => api.delete('/v1/weight')).thenAnswer((_) async {});
+
+    final loading = repository.loadEntries();
+    await fetchStarted.future;
+    await repository.reset();
+    fetch.complete(_remote([_entry('2026-09-20', 71000)]));
+    await loading;
+
+    expect(local.loadEntries(), isEmpty);
+  });
+
+  test('turning sharing off during a settings pull sticks', () async {
+    const shared = WeightSettings(shareProgress: true);
+    await local.saveSettings(shared);
+    final fetch = Completer<Map<String, dynamic>>();
+    final fetchStarted = Completer<void>();
+    when(() => api.get('/v1/weight/settings')).thenAnswer((_) {
+      fetchStarted.complete();
+      return fetch.future;
+    });
+    when(
+      () => api.put('/v1/weight/settings', body: any(named: 'body')),
+    ).thenAnswer((_) async => const WeightSettings().toJson());
+
+    final loading = repository.loadSettings();
+    await fetchStarted.future;
+    await repository.saveSettings(const WeightSettings());
+    fetch.complete(shared.toJson());
+
+    expect((await loading).shareProgress, isFalse);
+    expect(local.loadSettings().shareProgress, isFalse);
+  });
+
+  test('overlapping settings writes leave the last choice in force', () async {
+    final first = Completer<Map<String, dynamic>>();
+    final sent = <bool>[];
+    when(
+      () => api.put('/v1/weight/settings', body: any(named: 'body')),
+    ).thenAnswer((call) {
+      final body = call.namedArguments[#body] as Map<String, dynamic>;
+      sent.add(body['shareProgress'] as bool);
+      return sent.length == 1 ? first.future : Future.value(body);
+    });
+
+    final on = repository.saveSettings(
+      const WeightSettings(shareProgress: true),
+    );
+    await pumpEventQueue();
+    final off = repository.saveSettings(const WeightSettings());
+    await pumpEventQueue();
+    expect(sent, [true]);
+    first.complete(const WeightSettings(shareProgress: true).toJson());
+    await Future.wait([on, off]);
+
+    expect(sent, [true, false]);
+    expect(local.loadSettings(), const WeightSettings());
   });
 
   test('reset clears the device and the cloud', () async {

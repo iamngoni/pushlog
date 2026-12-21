@@ -33,8 +33,8 @@ class WeightFriendsBoard extends StatelessWidget {
           )
         else if (entries.isEmpty)
           Text(
-            'Friends who share progress appear here. '
-            'Sharing is off until you turn it on.',
+            'Friends who share progress appear here after two weigh-ins '
+            'in 28 days.',
             style: AppTypography.body(color: theme.secondaryInk),
           )
         else
@@ -56,13 +56,18 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = entry.displayName ?? entry.username ?? 'Friend';
     final change = formatSignedChange(entry.signedChangeGrams, unit);
+    final goal = switch (entry.goal) {
+      'lose' => 'Lose',
+      'gain' => 'Gain',
+      _ => 'Hold',
+    };
     final latest = entry.latestWeightGrams == null
         ? ''
         : ' · ${formatWeight(entry.latestWeightGrams!, unit)}';
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: Text(
-        '$name · ${entry.goal} · $change · ${entry.weighInCount} logs$latest',
+        '$name · $goal · $change · ${entry.weighInCount} weigh-ins$latest',
         style: AppTypography.body(color: theme.ink),
       ),
     );
