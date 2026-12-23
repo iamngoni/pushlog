@@ -73,7 +73,7 @@ class AppTheme {
     onAct: Color(0xFFFFFFFF),
     blue: Color(0xFF2E49EE),
     blueSoft: Color(0xFFE4E9FE),
-    red: Color(0xFFC9331C),
+    red: Color(0xFFC5311B),
     redSoft: Color(0xFFFCE7E2),
   );
 
@@ -143,7 +143,7 @@ class AppTheme {
     ink3: Color(0xFFB3B8A4),
     line: Color(0xFF2B2F22),
     slot: Color(0xFF262A1D),
-    slotMark: Color(0xFF5B6249),
+    slotMark: Color(0xFF6F765D),
     panel: Color(0xFF191C13),
     lime: Color(0xFFC8F135),
     onLime: Color(0xFF14160E),

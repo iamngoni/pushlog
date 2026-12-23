@@ -31,17 +31,24 @@ class TodayDone extends StatelessWidget {
 
   static const double size = 440;
 
-  String summary(AppLocalizations l10n) {
-    final session = outlook.session!;
-    final lastSet = outlook.lanes.last.finishedAt;
-    final log = outlook.log;
-    if (log.sessions.isEmpty || lastSet == null) return l10n.doneSummaryPlain;
-    final first = log.sessions.first;
-    final began = first.date.subtract(first.duration ?? Duration.zero);
-    final took = lastSet.difference(began);
-    // Typed in all at once, so there is no time to speak of.
-    if (took.inSeconds < 30) return l10n.doneSummaryPlain;
-    return l10n.doneSummary(session.sets, formatLength(took, l10n));
+  /// Sets further apart than this were fitted in around the day, and how long
+  /// that took says nothing.
+  static const Duration spreadOut = Duration(hours: 1);
+
+  String summary(BuildContext context) {
+    final l10n = context.l10n;
+    final stretch = outlook.stretch;
+    if (stretch == null) return l10n.doneSummaryPlain;
+    final sets = outlook.session!.sets;
+    final took = stretch.ended.difference(stretch.began);
+    if (took < spreadOut) {
+      return l10n.doneSummary(sets, formatLength(took, l10n));
+    }
+    return l10n.doneSummaryAcross(
+      sets,
+      formatClock(context, stretch.began),
+      formatClock(context, stretch.ended),
+    );
   }
 
   @override
@@ -76,7 +83,7 @@ class TodayDone extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 3),
-        Text(summary(l10n), style: AppType.body(theme.ink2)),
+        Text(summary(context), style: AppType.body(theme.ink2)),
         const SizedBox(height: 14),
         for (final lane in outlook.lanes)
           DoneSet(reps: lane.done, places: perSet),

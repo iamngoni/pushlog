@@ -21,7 +21,7 @@ class SettlingSwitch extends StatefulWidget {
   const SettlingSwitch({
     required this.isOn,
     required this.onChanged,
-    required this.label,
+    this.label,
     super.key,
   });
 
@@ -30,7 +30,8 @@ class SettlingSwitch extends StatefulWidget {
   /// Null when it cannot be switched at all.
   final Future<void> Function({required bool isOn})? onChanged;
 
-  final String label;
+  /// See [PushlogSwitch.label].
+  final String? label;
 
   @override
   State<SettlingSwitch> createState() => _SettlingSwitchState();

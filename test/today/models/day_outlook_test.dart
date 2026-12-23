@@ -80,4 +80,61 @@ void main() {
       }
     },
   );
+
+  Glados2(
+    any.testedPlan,
+    any.listWithLengthInRange(1, 8, any.intInRange(0, 1020)),
+  ).test(
+    'the stretch runs from the first rep to the last one asked for',
+    (plan, minutes) {
+      final day = [
+        for (var ahead = 0; ahead < 7; ahead++) addDays(plan.startDate, ahead),
+      ].firstWhere(plan.isTrainingDay);
+      final target = plan.sessionFor(day).totalReps;
+      final each = (target / minutes.length).ceil();
+      final times = [
+        for (final minute in minutes)
+          DateTime(day.year, day.month, day.day, 6, minute),
+      ]..sort();
+      final stretch = DayOutlook.of(
+        state(plan, [
+          for (final (index, time) in times.indexed)
+            WorkoutSession(
+              id: '$index',
+              date: time,
+              reps: each,
+              source: WorkoutSource.manual,
+              duration: const Duration(seconds: 40),
+            ),
+        ]),
+        day,
+      ).stretch!;
+      expect(stretch.began, times.first.subtract(const Duration(seconds: 40)));
+      expect(stretch.ended, times[(target / each).ceil() - 1]);
+    },
+  );
+
+  Glados2(any.testedPlan, any.intInRange(0, 1020)).test(
+    'reps typed in all at once took no time, and too few have no end',
+    (plan, minute) {
+      final day = [
+        for (var ahead = 0; ahead < 7; ahead++) addDays(plan.startDate, ahead),
+      ].firstWhere(plan.isTrainingDay);
+      final target = plan.sessionFor(day).totalReps;
+      for (final reps in [target, target - 1]) {
+        final outlook = DayOutlook.of(
+          state(plan, [
+            WorkoutSession(
+              id: 'typed',
+              date: DateTime(day.year, day.month, day.day, 6, minute),
+              reps: reps,
+              source: WorkoutSource.manual,
+            ),
+          ]),
+          day,
+        );
+        expect(outlook.stretch, isNull);
+      }
+    },
+  );
 }

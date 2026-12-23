@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pushlog/app.dart';
 import 'package:pushlog/core/services/app_info_service.dart';
+import 'package:pushlog/core/views/widgets/ledger_row.dart';
 import 'package:pushlog/core/views/widgets/pushlog_switch.dart';
 import 'package:pushlog/live/models/face_tracking_snapshot.dart';
 import 'package:pushlog/workout/models/data/workout_preferences.dart';
@@ -104,10 +105,11 @@ class Journey {
     await tester.rest();
   }
 
-  /// Moves a switch across.
+  /// Moves the switch on the row with this [name].
   Future<void> flip(String name) async {
-    final toggle = find.byWidgetPredicate(
-      (widget) => widget is PushlogSwitch && widget.label == name,
+    final toggle = find.descendant(
+      of: find.ancestor(of: find.text(name), matching: find.byType(LedgerRow)),
+      matching: find.byType(PushlogSwitch),
     );
     await tester.ensureVisible(toggle);
     await tester.rest();

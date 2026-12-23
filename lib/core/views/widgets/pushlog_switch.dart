@@ -18,7 +18,7 @@ class PushlogSwitch extends StatelessWidget {
   const PushlogSwitch({
     required this.isOn,
     required this.onChanged,
-    required this.label,
+    this.label,
     super.key,
   });
 
@@ -27,8 +27,9 @@ class PushlogSwitch extends StatelessWidget {
   /// Null while a change is being saved.
   final ValueChanged<bool>? onChanged;
 
-  /// What is being switched, for a screen reader.
-  final String label;
+  /// What is being switched, for a screen reader. Left out where the words
+  /// beside it are read along with it.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {

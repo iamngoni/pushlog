@@ -73,9 +73,13 @@ class UsernameField extends StatelessWidget {
                 LengthLimitingTextInputFormatter(40),
               ],
               style: AppType.section(theme.ink),
-              decoration: InputDecoration.collapsed(
+              decoration: InputDecoration(
                 hintText: l10n.usernameHint,
                 hintStyle: hint,
+                border: InputBorder.none,
+                isCollapsed: true,
+                // As tall as the box, so that all of it can be tapped.
+                contentPadding: const EdgeInsets.symmetric(vertical: 16.5),
               ),
               onChanged: onChanged,
             ),

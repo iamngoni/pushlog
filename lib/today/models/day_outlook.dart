@@ -83,4 +83,16 @@ abstract class DayOutlook with _$DayOutlook {
   SetLane? get current => lanes.where((lane) => !lane.isDone).firstOrNull;
 
   bool get isTestDue => plan?.isTestDue(day) ?? false;
+
+  /// From the first rep of the day to the last one the plan asked for. Null
+  /// until that is in, and when it was all typed in at once, which leaves no
+  /// time to speak of.
+  ({DateTime began, DateTime ended})? get stretch {
+    final ended = lanes.lastOrNull?.finishedAt;
+    if (log.sessions.isEmpty || ended == null) return null;
+    final first = log.sessions.first;
+    final began = first.date.subtract(first.duration ?? Duration.zero);
+    if (ended.difference(began).inSeconds < 30) return null;
+    return (began: began, ended: ended);
+  }
 }

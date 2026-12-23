@@ -272,6 +272,20 @@
             }
         }
     },
+    "doneSummaryAcross": "{sets, plural, =1{1 set} other{{sets} sets}} between {from} and {to}. Extra reps still count.",
+    "@doneSummaryAcross": {
+        "placeholders": {
+            "sets": {
+                "type": "int"
+            },
+            "from": {
+                "type": "String"
+            },
+            "to": {
+                "type": "String"
+            }
+        }
+    },
     "doneSummaryPlain": "Extra reps still count.",
     "minutes": "{n, plural, =1{1 minute} other{{n} minutes}}",
     "@minutes": {
@@ -524,8 +538,8 @@
     "cameraPrivate": "The camera picture never leaves this phone",
     "cameraDeniedTitle": "The camera is switched off",
     "cameraDeniedHelp": "Pushlog counts by watching your face come closer. Allow the camera in your phone’s settings, or tap the screen for each rep instead.",
-    "cameraMissingTitle": "No camera to count with",
-    "cameraMissingHelp": "Pushlog can’t find a front camera here. You can still tap the screen for each rep.",
+    "cameraMissingTitle": "No front camera here",
+    "cameraMissingHelp": "You can still count a set. Tap the screen once for each rep.",
     "openSettings": "Open settings",
     "countDown": "Down to the ring",
     "countUp": "Deep enough. Push up.",
@@ -1867,7 +1881,7 @@
     "planDays": "Days",
     "planNew": "Start a new plan",
     "planTestNow": "Test your best",
-    "planTestNowHelp": "The camera counts until you stop, and the plan moves with it",
+    "planTestNowHelp": "Do as many as you can. The plan moves with it.",
     "daysSave": "Save these days",
     "bestKneesTitle": "How many can you do on your knees?",
     "bestKneesHint": "Knees down, back straight. A guess is fine.",

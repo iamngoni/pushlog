@@ -23,6 +23,7 @@ class LedgerRow extends StatelessWidget {
     this.value,
     this.onTap,
     this.trailing,
+    this.readsAsOne = true,
     this.labelColor,
     this.valueColor,
     this.quietLabel = false,
@@ -42,6 +43,11 @@ class LedgerRow extends StatelessWidget {
 
   /// Drawn at the far end in place of the arrow, such as a switch.
   final Widget? trailing;
+
+  /// Whether a screen reader takes the row and its [trailing] for one thing,
+  /// which is right for one switch. When there are two controls to reach,
+  /// each has to say what it is, and the words of the row are left out.
+  final bool readsAsOne;
 
   final Color? labelColor;
   final Color? valueColor;
@@ -63,18 +69,21 @@ class LedgerRow extends StatelessWidget {
     final theme = AppTheme.of(context);
     final end = trailing;
     final fact = value;
-    final words = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: AppType.row(
-            labelColor ?? (quietLabel ? theme.ink2 : theme.ink),
+    final words = ExcludeSemantics(
+      excluding: !readsAsOne,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppType.row(
+              labelColor ?? (quietLabel ? theme.ink2 : theme.ink),
+            ),
           ),
-        ),
-        if (detail != null) Text(detail!, style: AppType.detail(theme.ink2)),
-      ],
+          if (detail != null) Text(detail!, style: AppType.detail(theme.ink2)),
+        ],
+      ),
     );
 
     final row = Container(
@@ -121,6 +130,7 @@ class LedgerRow extends StatelessWidget {
       ),
     );
 
+    if (!readsAsOne) return row;
     if (onTap == null) return MergeSemantics(child: row);
     return PressFeedback(
       onTap: onTap,

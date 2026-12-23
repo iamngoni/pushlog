@@ -41,7 +41,7 @@ class SwitchRow extends StatelessWidget {
       // With nothing to switch, the line above says why.
       trailing: onChanged == null
           ? const SizedBox.shrink()
-          : SettlingSwitch(isOn: isOn, onChanged: onChanged, label: label),
+          : SettlingSwitch(isOn: isOn, onChanged: onChanged),
     );
   }
 }

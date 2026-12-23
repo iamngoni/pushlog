@@ -92,6 +92,7 @@ class TrainingGroup extends StatelessWidget {
           label: l10n.remindMe,
           detail: l10n.remindTrainingDays,
           minHeight: 59,
+          readsAsOne: false,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -123,7 +124,7 @@ class TrainingGroup extends StatelessWidget {
               const SizedBox(width: 10),
               SettlingSwitch(
                 isOn: preferences.remindersEnabled,
-                label: l10n.remindMe,
+                label: '${l10n.remindMe}, ${l10n.remindTrainingDays}',
                 onChanged: ({required isOn}) => getIt<AlertAccess>().change(
                   context,
                   isOn: isOn,

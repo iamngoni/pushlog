@@ -8,6 +8,7 @@
 //
 
 import 'package:flutter/widgets.dart';
+import 'package:pushlog/core/configs/app_layout.dart';
 import 'package:pushlog/core/configs/app_radius.dart';
 import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/configs/app_type.dart';
@@ -56,7 +57,7 @@ class DayRow extends StatelessWidget {
     final theme = AppTheme.of(context);
     final l10n = context.l10n;
     final row = SizedBox(
-      height: 41,
+      height: AppLayout.minTapTarget,
       child: Row(
         children: [
           SizedBox(
@@ -80,7 +81,7 @@ class DayRow extends StatelessWidget {
             child: RepLane(
               sets: sets,
               toGo: toGo,
-              height: 35,
+              height: 37,
               pitch: pitch,
               markWidth: markWidth * pitch / widestPitch,
               setGap: setGap,
