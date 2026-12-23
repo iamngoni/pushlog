@@ -261,6 +261,7 @@ try {
   bobSnapshot.sessions[0].effortScore = 8;
   bobSnapshot.sessions[0].latestHeartRate = 142.5;
   bobSnapshot.sessions[0].activeCalories = 18.75;
+  bobSnapshot.sessions[0].repMarks = [[93, 29], [91, 30], [88, 31], [0, 0], [0, 0]];
   const charlieSnapshot = structuredClone(snapshot);
   charlieSnapshot.dayTotals["2026-08-06"] = 25;
   charlieSnapshot.sessions[0].id = "session-charlie-1";
@@ -304,6 +305,10 @@ try {
   assert.equal(friendActivity.body.sessions[0].effortScore, 8);
   assert.equal(friendActivity.body.sessions[0].latestHeartRate, 142.5);
   assert.equal(friendActivity.body.sessions[0].activeCalories, 18.75);
+  // Friends see the count, never how deep or how fast each rep was.
+  assert.equal(friendActivity.body.sessions[0].repMarks, undefined);
+  const bobStored = await request("/v1/workout-snapshot", { uid: "bob" });
+  assert.deepEqual(bobStored.body.snapshot.sessions[0].repMarks, bobSnapshot.sessions[0].repMarks);
   assert.equal(friendActivity.body.preferences, undefined);
   const hiddenFriendActivity = await request("/v1/friends/alice", {
     uid: "charlie",
@@ -337,6 +342,36 @@ try {
     uid: "alice",
     headers: { "if-none-match": etag },
     expectedStatus: 304,
+  });
+
+  // Deletions, corrections and a cleared history travel with the snapshot so
+  // the next device to sync cannot bring the old sessions back.
+  const correctedSnapshot = structuredClone(snapshot);
+  correctedSnapshot.sessions[0].reps = 11;
+  correctedSnapshot.sessions[0].editedAt = "2026-08-06T09:00:00.000Z";
+  correctedSnapshot.sessions[0].inHealth = true;
+  correctedSnapshot.dayTotals["2026-08-06"] = 11;
+  correctedSnapshot.deletedSessionIds = ["session-removed"];
+  correctedSnapshot.historyClearedAt = "2026-08-01T00:00:00.000Z";
+  await request("/v1/workout-snapshot", {
+    uid: "alice",
+    method: "PUT",
+    body: {
+      snapshot: correctedSnapshot,
+      clientContext: { dayKey: "2026-08-06", weekKey: "2026-08-03" },
+    },
+    expectedStatus: 202,
+  });
+  const corrected = await request("/v1/workout-snapshot", { uid: "alice" });
+  assert.deepEqual(corrected.body.snapshot, correctedSnapshot);
+  await request("/v1/workout-snapshot", {
+    uid: "alice",
+    method: "PUT",
+    body: {
+      snapshot,
+      clientContext: { dayKey: "2026-08-06", weekKey: "2026-08-03" },
+    },
+    expectedStatus: 202,
   });
 
   const malformedSnapshot = await request("/v1/workout-snapshot", {

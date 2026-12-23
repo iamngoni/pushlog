@@ -62,6 +62,44 @@ pub async fn get_friends(
     }))
 }
 
+/// What a friend may see of a session.
+///
+/// A list of what is allowed, not of what is hidden, so anything added to a
+/// session later stays private until someone decides otherwise. How deep
+/// each rep went and how long it took are deliberately not here.
+const SHARED_SESSION_FIELDS: [&str; 10] = [
+    "id",
+    "date",
+    "reps",
+    "source",
+    "duration",
+    "averageRepDuration",
+    "manualAdjustments",
+    "effortScore",
+    "latestHeartRate",
+    "activeCalories",
+];
+
+fn shared_sessions(stored: Option<&serde_json::Value>) -> serde_json::Value {
+    let sessions = stored.and_then(serde_json::Value::as_array);
+    sessions
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_object)
+        .map(|session| {
+            SHARED_SESSION_FIELDS
+                .iter()
+                .filter_map(|field| {
+                    session
+                        .get(*field)
+                        .map(|value| ((*field).to_string(), value.clone()))
+                })
+                .collect::<serde_json::Map<_, _>>()
+        })
+        .map(serde_json::Value::Object)
+        .collect()
+}
+
 pub async fn get_friend_activity(
     db: &D1Database,
     user: &AuthenticatedUser,
@@ -110,12 +148,7 @@ pub async fn get_friend_activity(
                 .filter(|value| value.is_object())
                 .cloned()
                 .unwrap_or_else(|| serde_json::json!({}));
-            let sessions = stored
-                .get("sessions")
-                .filter(|value| value.is_array())
-                .cloned()
-                .unwrap_or_else(|| serde_json::json!([]));
-            (day_totals, sessions)
+            (day_totals, shared_sessions(stored.get("sessions")))
         }
     };
 
@@ -469,4 +502,48 @@ async fn connection_is_blocked(
         .first::<serde_json::Value>(None)
         .await?
         .is_some())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_friend_never_sees_how_deep_or_how_fast_each_rep_was() {
+        let stored = serde_json::json!([{
+            "id": "s1", "date": "2026-08-28T07:12:00.000", "reps": 2, "source": "live",
+            "duration": 5_000_000, "averageRepDuration": 2_500_000,
+            "manualAdjustments": 0, "effortScore": 7,
+            "latestHeartRate": 128.0, "activeCalories": 4.0,
+            "repMarks": [[93, 29], [88, 31]], "editedAt": "2026-08-28T07:20:00.000Z",
+            "inHealth": true,
+        }]);
+        let shared = shared_sessions(Some(&stored));
+        assert_eq!(shared[0]["reps"], 2);
+        assert_eq!(shared[0]["effortScore"], 7);
+        assert!(shared[0].get("repMarks").is_none());
+        assert!(shared[0].get("editedAt").is_none());
+        assert!(shared[0].get("inHealth").is_none());
+    }
+
+    #[test]
+    fn a_field_added_to_sessions_later_stays_private_by_default() {
+        let stored = serde_json::json!([{ "id": "s1", "somethingNew": "private" }]);
+        assert_eq!(
+            shared_sessions(Some(&stored)),
+            serde_json::json!([{ "id": "s1" }])
+        );
+    }
+
+    #[test]
+    fn missing_or_malformed_sessions_come_back_as_an_empty_list() {
+        for stored in [
+            None,
+            Some(serde_json::json!(null)),
+            Some(serde_json::json!({})),
+            Some(serde_json::json!(["not a session"])),
+        ] {
+            assert_eq!(shared_sessions(stored.as_ref()), serde_json::json!([]));
+        }
+    }
 }
