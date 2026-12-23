@@ -773,6 +773,9 @@ extension PushlogWatchSessionManager: WCSessionDelegate {
   func sessionWatchStateDidChange(_ session: WCSession) {
     DispatchQueue.main.async {
       self.refreshWatchState()
+      // Nothing can be left for a watch app that is not there yet, so one
+      // that has just been installed has missed today.
+      self.publishContext()
       self.resumePendingWatchHandoff()
       self.emit()
     }
