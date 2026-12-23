@@ -1968,10 +1968,26 @@
     "groupDevices": "Body and devices",
     "weight": "Weight",
     "weightNotLogged": "Not logged",
-    "healthApple": "Workouts are saved there. Heart rate comes from your watch.",
-    "healthAndroid": "Sets, heart rate and calories are saved there",
+    "healthApple": "Saves each set as a workout. Heart rate comes from your watch.",
+    "healthAndroid": "Saves each set, with heart rate and calories",
     "healthDenied": "Not allowed yet. Let Pushlog write workouts in {app}.",
     "@healthDenied": {
+        "placeholders": {
+            "app": {
+                "type": "String"
+            }
+        }
+    },
+    "healthRefused": "Pushlog can’t write to {app} yet",
+    "@healthRefused": {
+        "placeholders": {
+            "app": {
+                "type": "String"
+            }
+        }
+    },
+    "healthRefusedHelp": "Allow workouts for Pushlog in {app}, then switch this on again.",
+    "@healthRefusedHelp": {
         "placeholders": {
             "app": {
                 "type": "String"

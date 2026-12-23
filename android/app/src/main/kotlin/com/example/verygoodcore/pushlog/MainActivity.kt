@@ -1,23 +1,14 @@
 package za.co.codecraftsolutions.pushlog
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
-import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
-import androidx.health.connect.client.permission.HealthPermission
-import androidx.health.connect.client.records.ExerciseSegment
-import androidx.health.connect.client.records.ExerciseSessionRecord
-import androidx.health.connect.client.records.HeartRateRecord
-import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
-import androidx.health.connect.client.records.metadata.Device
-import androidx.health.connect.client.records.metadata.Metadata
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import java.time.Instant
-import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,11 +17,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : FlutterActivity() {
     private val healthScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val healthPermissions = setOf(
-        HealthPermission.getWritePermission(ExerciseSessionRecord::class),
-        HealthPermission.getWritePermission(HeartRateRecord::class),
-        HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class),
-    )
+    private val health by lazy { HealthConnectWorkoutWriter(this) }
     private val healthPermissionContract =
         PermissionController.createRequestPermissionResultContract()
     private var pendingPermissionResult: MethodChannel.Result? = null
@@ -55,12 +42,25 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == HEALTH_PERMISSION_REQUEST_CODE) {
-            val granted = healthPermissionContract.parseResult(resultCode, data)
-            pendingPermissionResult?.success(granted.containsAll(healthPermissions))
-            pendingPermissionResult = null
+            answerHealthRequest(healthPermissionContract.parseResult(resultCode, data))
             return
         }
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray,
+    ) {
+        if (requestCode == HEALTH_PERMISSION_REQUEST_CODE) {
+            val granted = permissions.filterIndexed { index, _ ->
+                grantResults.getOrNull(index) == PackageManager.PERMISSION_GRANTED
+            }
+            answerHealthRequest(granted.toSet())
+            return
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
     override fun onDestroy() {
@@ -84,18 +84,14 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun authorizationStatus(result: MethodChannel.Result) {
-        if (!healthConnectAvailable()) {
+        if (!health.isAvailable()) {
             result.success("unavailable")
             return
         }
 
         healthScope.launch {
             try {
-                val granted = healthClient().permissionController.getGrantedPermissions()
-                result.success(
-                    if (granted.containsAll(healthPermissions)) "authorized"
-                    else "notDetermined",
-                )
+                result.success(if (health.isAllowed()) "authorized" else "notDetermined")
             } catch (error: Exception) {
                 Log.e(LOG_TAG, "Health Connect permission check failed", error)
                 result.success("unavailable")
@@ -103,29 +99,20 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    @Suppress("DEPRECATION")
     private fun requestHealthAuthorization(result: MethodChannel.Result) {
-        if (!healthConnectAvailable() || pendingPermissionResult != null) {
+        if (!health.isAvailable() || pendingPermissionResult != null) {
             result.success(false)
             return
         }
 
         healthScope.launch {
             try {
-                val granted = healthClient().permissionController.getGrantedPermissions()
-                if (granted.containsAll(healthPermissions)) {
+                if (health.isAllowed()) {
                     result.success(true)
                     return@launch
                 }
-
                 pendingPermissionResult = result
-                startActivityForResult(
-                    healthPermissionContract.createIntent(
-                        this@MainActivity,
-                        healthPermissions,
-                    ),
-                    HEALTH_PERMISSION_REQUEST_CODE,
-                )
+                askForHealth()
             } catch (error: Exception) {
                 Log.e(LOG_TAG, "Health Connect permission request failed", error)
                 pendingPermissionResult = null
@@ -134,20 +121,37 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * Since Android 14 these are permissions like any other. Before that
+     * Health Connect is an app, with a page of its own to ask on.
+     */
+    private fun askForHealth() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            requestPermissions(health.permissions.toTypedArray(), HEALTH_PERMISSION_REQUEST_CODE)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityForResult(
+                healthPermissionContract.createIntent(this, health.permissions),
+                HEALTH_PERMISSION_REQUEST_CODE,
+            )
+        }
+    }
+
+    private fun answerHealthRequest(granted: Set<String>) {
+        pendingPermissionResult?.success(health.isEnough(granted))
+        pendingPermissionResult = null
+    }
+
     private fun saveLiveSession(call: MethodCall, result: MethodChannel.Result) {
         val reps = call.argument<Int>("reps")
         val durationMicroseconds = call.argument<Number>("durationMicroseconds")?.toLong()
-        val manualAdjustments = call.argument<Int>("manualAdjustments")
         val endedAtEpochMilliseconds =
             call.argument<Number>("endedAtEpochMilliseconds")?.toLong()
         val externalId = call.argument<String>("externalId")
-        val effortScore = call.argument<Number>("effortScore")?.toInt()
 
         if (
-            reps == null || reps <= 0 ||
-            durationMicroseconds == null || manualAdjustments == null ||
-            endedAtEpochMilliseconds == null || externalId.isNullOrBlank() ||
-            !healthConnectAvailable()
+            reps == null || durationMicroseconds == null ||
+            endedAtEpochMilliseconds == null || externalId == null
         ) {
             result.success(false)
             return
@@ -155,62 +159,21 @@ class MainActivity : FlutterActivity() {
 
         healthScope.launch {
             try {
-                val client = healthClient()
-                val granted = client.permissionController.getGrantedPermissions()
-                if (!granted.containsAll(healthPermissions)) {
-                    result.success(false)
-                    return@launch
-                }
-
-                val end = Instant.ofEpochMilli(endedAtEpochMilliseconds)
-                val durationMillis = maxOf(durationMicroseconds / 1_000, 1_000)
-                val start = end.minusMillis(durationMillis)
-                val zoneRules = ZoneId.systemDefault().rules
-                val metadata = Metadata.activelyRecorded(
-                    device = Device(
-                        type = Device.TYPE_PHONE,
-                        manufacturer = Build.MANUFACTURER,
-                        model = Build.MODEL,
+                result.success(
+                    health.savePhoneWorkout(
+                        externalId = externalId,
+                        reps = reps,
+                        durationMilliseconds = durationMicroseconds / 1_000,
+                        endedAtEpochMilliseconds = endedAtEpochMilliseconds,
+                        effortScore = call.argument<Number>("effortScore")?.toInt(),
                     ),
-                    clientRecordId = externalId,
-                    clientRecordVersion = 1,
                 )
-                val pushUps = ExerciseSegment(
-                    startTime = start,
-                    endTime = end,
-                    segmentType = ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT,
-                    repetitions = reps,
-                )
-                val session = ExerciseSessionRecord(
-                    startTime = start,
-                    startZoneOffset = zoneRules.getOffset(start),
-                    endTime = end,
-                    endZoneOffset = zoneRules.getOffset(end),
-                    metadata = metadata,
-                    exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS,
-                    title = "Push-ups",
-                    notes = buildString {
-                        append("$reps push-ups · $manualAdjustments manual adjustments")
-                        if (effortScore != null && effortScore in 1..10) {
-                            append(" · effort $effortScore/10")
-                        }
-                    },
-                    segments = listOf(pushUps),
-                )
-
-                client.insertRecords(listOf(session))
-                result.success(true)
             } catch (error: Exception) {
                 Log.e(LOG_TAG, "Health Connect workout export failed", error)
                 result.success(false)
             }
         }
     }
-
-    private fun healthConnectAvailable(): Boolean =
-        HealthConnectClient.getSdkStatus(this) == HealthConnectClient.SDK_AVAILABLE
-
-    private fun healthClient(): HealthConnectClient = HealthConnectClient.getOrCreate(this)
 
     private companion object {
         const val HEALTH_CHANNEL = "pushlog/health"

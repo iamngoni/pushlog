@@ -16,6 +16,7 @@ import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/utils/calendar.dart';
 import 'package:pushlog/core/views/widgets/pushlog_page.dart';
 import 'package:pushlog/injection.dart';
+import 'package:pushlog/platform/health/health_service.dart';
 import 'package:pushlog/settings/services/data_export.dart';
 import 'package:pushlog/weight/models/data/weight_settings.dart';
 import 'package:pushlog/weight/models/repos/abs/weight_repository.dart';
@@ -97,11 +98,28 @@ void main() {
     expect(app.settings.healthSyncEnabled, isFalse);
     app.health.allows = false;
     await app.flip('Health Connect');
-    app.sees('Not allowed yet. Let Pushlog write workouts in Health Connect.');
+    app.sees('Pushlog can’t write to Health Connect yet');
     expect(app.settings.healthSyncEnabled, isFalse);
     app.health.allows = true;
     await app.waitOutNotice();
     await app.flip('Health Connect');
+    expect(app.settings.healthSyncEnabled, isTrue);
+  });
+
+  testWidgets('health switched on elsewhere still has to be allowed here', (
+    tester,
+  ) async {
+    final app = await openYou(tester);
+    expect(app.settings.healthSyncEnabled, isTrue);
+    app.sees('Saves each set, with heart rate and calories');
+
+    app.health.status = HealthAuthorizationStatus.notDetermined;
+    await app.open();
+    await app.press('You');
+    app.sees('Not allowed yet. Let Pushlog write workouts in Health Connect.');
+    await app.flip('Health Connect');
+    expect(app.health.status, HealthAuthorizationStatus.authorized);
+    app.sees('Saves each set, with heart rate and calories');
     expect(app.settings.healthSyncEnabled, isTrue);
   });
 

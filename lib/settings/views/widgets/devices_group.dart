@@ -94,8 +94,8 @@ class _DevicesGroupState extends State<DevicesGroup>
         final app = healthAppName(l10n);
         Notice.problem(
           context,
-          l10n.healthDenied(app),
-          detail: l10n.healthFailedHelp(app),
+          l10n.healthRefused(app),
+          detail: l10n.healthRefusedHelp(app),
         );
         return;
       }
@@ -131,17 +131,20 @@ class _DevicesGroupState extends State<DevicesGroup>
     final l10n = context.l10n;
     final app = healthAppName(l10n);
     final isMissing = status == HealthAuthorizationStatus.unavailable;
-    final isRefused = status == HealthAuthorizationStatus.denied;
+    // The setting comes along to a new phone, and the permission does not.
+    final isAllowed =
+        status == null || status == HealthAuthorizationStatus.authorized;
+    final isWanted = widget.preferences.healthSyncEnabled;
     return SwitchRow(
       label: app,
       detail: isMissing
           ? l10n.healthMissing
-          : isRefused && widget.preferences.healthSyncEnabled
+          : isWanted && !isAllowed
           ? l10n.healthDenied(app)
           : Theme.of(context).platform == TargetPlatform.android
           ? l10n.healthAndroid
           : l10n.healthApple,
-      isOn: widget.preferences.healthSyncEnabled && !isRefused,
+      isOn: isWanted && isAllowed,
       onChanged: isMissing ? null : switchHealth,
     );
   }
