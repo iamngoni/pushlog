@@ -23,7 +23,7 @@ schema.
 | Node.js | 20+ | Workers backend (wrangler CLI) | `brew install node` |
 | npm | 10+ | Workers backend (wrangler CLI) | Bundled with Node |
 | Rust | stable, `wasm32-unknown-unknown` target | Workers backend | `rustup target add wasm32-unknown-unknown` |
-| Xcode | 16+ | iOS builds & simulators | Mac App Store |
+| Xcode | 16+ | iOS builds | Mac App Store |
 | CocoaPods | 1.15+ | iOS native dependencies | `brew install cocoapods` |
 | JDK | 17 or 21 | Android Gradle build | `brew install openjdk@21` |
 | Android SDK | Platform 35+, build-tools 35+ | Android builds | Android Studio |
@@ -182,7 +182,8 @@ Android installs these side by side — `development` and `staging` apply
 ### Booting a device
 
 ```sh
-# iOS simulator
+# iOS simulator — on Apple silicon use a real iPhone instead. ML Kit, which
+# finds the face, has no simulator build for it.
 open -a Simulator
 
 # Android emulator (list AVDs, then boot one)
@@ -282,15 +283,19 @@ lint, and the Workers checks are local responsibilities.
 
 ### Device checks CI cannot cover
 
-iOS platform changes additionally need a simulator build plus, on a physical
+iOS platform changes additionally need a release build plus, on a physical
 device: Apple and Google sign-in, HealthKit authorization and saved-workout
-verification, TrueDepth pre-flight / tracking-loss / pause / manual-fallback,
-Apple Watch launch and workout ownership, and notifications in foreground,
+verification, counting with the camera (finding a face, losing it, pausing,
+going on by hand), Apple Watch launch and workout ownership, and notifications in foreground,
 background, and terminated states.
 
 Android changes need an emulator or device check for authentication, manual
-sessions, reminders, notifications, data sync, and honest unavailable states
-for the iOS-only capabilities.
+and counted sessions, reminders, notifications, and data sync.
+
+`flutter run -t tool/demo/main.dart --flavor development` runs the whole app
+with a made-up person in it and no account, which is the quickest way to try a
+change by hand. iOS ignores `-t`, because the Xcode project sets the start
+file for each configuration: change `FLUTTER_TARGET` there for the run.
 
 ---
 
@@ -305,7 +310,7 @@ opening `android/` directly in Android Studio.
 Run `flutter pub get` first, then `cd ios && pod install`.
 
 **Pods fail to compile against the wrong iOS SDK**
-The `Podfile` pins a 15.5 floor because ML Kit pose detection needs it, and
+The `Podfile` pins a 15.5 floor because ML Kit face detection needs it, and
 only ever raises a pod's deployment target. After changing dependencies:
 `cd ios && rm -rf Pods Podfile.lock && pod install`.
 

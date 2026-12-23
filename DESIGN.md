@@ -1,370 +1,209 @@
 ---
 name: Pushlog
-description: A disciplined training ledger for sustainable push-up progress.
+description: One mark for every push-up.
 colors:
-  signal-lime: "#C8F135"
-  accent-ink-light: "#506900"
-  on-accent: "#171811"
-  on-accent-muted: "#485A16"
-  warm-black: "#151611"
-  deep-carbon: "#1F211A"
-  raised-carbon: "#2A2C23"
-  chalk: "#F3F5EA"
-  paper: "#F7F7F2"
-  warm-gray: "#A9AD9D"
-  graphite: "#686B60"
-  dark-divider: "#33362C"
-  light-divider: "#DFE1D7"
-  danger-dark: "#E46B58"
-  danger-light: "#BC3824"
-  warning-dark: "#F5B13D"
-  warning-light: "#915108"
+  lime: "#C8F135"
+  on-lime: "#14160E"
+  on-lime-2: "#465415"
+  by-hand: "#66830F"
+  page-light: "#FFFFFF"
+  page-dark: "#11130C"
+  ink-light: "#14160E"
+  ink-dark: "#F3F6E8"
+  ink-2-light: "#55594A"
+  ink-2-dark: "#B3B8A4"
+  slot-light: "#EEF1E5"
+  slot-dark: "#1F2318"
+  blue-light: "#2E49EE"
+  blue-dark: "#97A8FF"
+  red-light: "#C5311B"
+  red-dark: "#FF806C"
 typography:
-  scale: "11 · 12 · 13 · 15 · 17 · 20 · 24 · 28 · 32 · 40 · 48 · 56 · 72"
-  metric-hero:
-    fontFamily: "system-ui, sans-serif"
-    fontSize: "72px"
-    fontWeight: 800
-    lineHeight: 1
-    letterSpacing: "-3.2px"
-    fontFeatures: "tabular-nums"
-  heading-xlarge:
-    fontFamily: "system-ui, sans-serif"
-    fontSize: "48px"
-    fontWeight: 800
-    lineHeight: 1.02
-    letterSpacing: "-2px"
-  heading-large:
-    fontFamily: "system-ui, sans-serif"
-    fontSize: "32px"
-    fontWeight: 800
-    lineHeight: 1.08
-    letterSpacing: "-1px"
-  title:
-    fontFamily: "system-ui, sans-serif"
-    fontSize: "17px"
-    fontWeight: 700
-    lineHeight: 1.3
+  number:
+    fontFamily: "Barlow Condensed"
+    fontWeight: 600
+  lead:
+    fontFamily: "Barlow"
+    fontSize: "22px"
+    fontWeight: 600
+  action:
+    fontFamily: "Barlow"
+    fontSize: "19px"
+    fontWeight: 600
+  section:
+    fontFamily: "Barlow"
+    fontSize: "18px"
+    fontWeight: 600
+  row:
+    fontFamily: "Barlow"
+    fontSize: "17.5px"
+    fontWeight: 500
   body:
-    fontFamily: "system-ui, sans-serif"
+    fontFamily: "Barlow"
+    fontSize: "17px"
+    fontWeight: 500
+    lineHeight: 1.35
+  note:
+    fontFamily: "Barlow"
     fontSize: "15px"
-    fontWeight: 400
-    lineHeight: 1.5
-  overline:
-    fontFamily: "system-ui, sans-serif"
-    fontSize: "11px"
-    fontWeight: 700
-    lineHeight: 1.2
-    letterSpacing: "1.32px"
+    fontWeight: 500
+    lineHeight: 1.3
 rounded:
-  indicator: "4px"
-  chip: "8px"
-  button: "12px"
-  cell: "14px"
-  card: "18px"
-  primary: "24px"
-spacing:
-  xxs: "2px"
-  xs: "4px"
-  sm: "6px"
-  md: "8px"
-  lg: "12px"
-  xl: "16px"
-  xxl: "20px"
+  sheet: "34px"
   block: "24px"
-  section: "32px"
-  sectionLarge: "40px"
-  hero: "48px"
-  heroLarge: "64px"
+  button: "18px"
+  smallButton: "14px"
+  lane: "12px"
+  laneTiny: "6px"
 components:
-  button-primary:
-    backgroundColor: "{colors.signal-lime}"
-    textColor: "{colors.on-accent}"
-    typography: "{typography.title}"
-    rounded: "{rounded.card}"
-    height: "56px"
-  button-secondary:
-    backgroundColor: "{colors.chalk}"
-    textColor: "{colors.warm-black}"
-    typography: "{typography.title}"
-    rounded: "{rounded.card}"
-    height: "56px"
-  button-ghost:
-    backgroundColor: "transparent"
-    border: "1px {colors.dark-divider}"
-    textColor: "{colors.chalk}"
-    rounded: "{rounded.card}"
-    height: "56px"
-  action-cell:
-    backgroundColor: "{colors.deep-carbon}"
-    textColor: "{colors.chalk}"
-    rounded: "{rounded.cell}"
-    height: "56px"
-  progress-indicator:
-    backgroundColor: "{colors.signal-lime}"
-    rounded: "{rounded.indicator}"
-    height: "8px"
-  toast:
-    backgroundColor: "{colors.raised-carbon}"
-    rounded: "{rounded.card}"
-    stripe: "4px tone colour"
-    position: "top"
+  button-main:
+    backgroundColor: "{colors.ink-light}"
+    textColor: "{colors.page-light}"
+    typography: "{typography.action}"
+    rounded: "{rounded.button}"
+    height: "60px"
+  button-quiet:
+    backgroundColor: "{colors.slot-light}"
+    textColor: "{colors.ink-light}"
+    rounded: "{rounded.button}"
+    height: "60px"
 ---
 
 # Design System: Pushlog
 
-## Overview
+## One mark for every rep
 
-**Creative North Star: "The Training Ledger"**
+Every push-up leaves a mark, and everything in the app is drawn with those
+marks: today's sets, a month of history, a friend's day, the plan, the watch.
+Nobody has to learn a chart, because it is a picture of what they did.
 
-Pushlog should feel like a precise record that quietly turns effort into
-momentum. Large numbers make today's work instantly legible. Compact labels
-provide the rhythm of a training log. Signal Lime marks the next action,
-the current state, or earned completion — never decoration.
+| Mark | Means |
+|---|---|
+| Tall, with a slanted top | A rep counted by the camera. The deeper it went, the taller it stands. |
+| Flat, all one height | A rep of unknown depth: added by hand, or counted before depth was kept. |
+| A small tick on the floor | A rep still to go. |
 
-The product is flat, fast, and mature. Structure comes from spacing,
-alignment, dividers, and tonal changes rather than floating cards or
-ornamental effects. Motivation appears in the sequence and the feedback,
-not in mascots, currencies, or visual noise.
+A mark never claims more than is known. A rep with no measured depth is flat,
+not given a likely height. Friends' reps are flat for the same reason: their
+depth is not shared.
 
-**Key Characteristics:**
+When lanes are stacked every rep takes the same width, so a longer lane is
+always more reps.
 
-- One dominant action per screen.
-- Strong numeric hierarchy with compact supporting labels.
-- Restrained Signal Lime on active, selected, and completed states.
-- Warm neutral light and dark themes rather than pure white or black.
-- Divided, tactile controls with deliberate, modest corner radii.
-- Brief state motion that respects reduced-motion settings.
+## Where it lives
 
-## Implementation
-
-The system lives in code, and the code is the source of truth:
+The code is the source of truth. A page never writes its own colour, size,
+corner or duration. If a value is missing, add it here so it exists once.
 
 | Concern | File |
 |---|---|
-| Palette, themes, `AppTheme.of(context)` | `lib/core/configs/colors.dart` |
-| Type scale and families | `lib/core/configs/typography.dart` |
-| Spacing and radius scales | `lib/core/configs/spacing.dart` |
-| Durations, curves, haptics | `lib/core/configs/motion.dart` |
-| Overlay shadows and inset edges | `lib/core/configs/elevation.dart` |
-| Buttons and press feedback | `lib/core/views/widgets/pushlog_button.dart` |
-| Cards, section headers, stat blocks | `lib/core/views/widgets/pushlog_surface.dart` |
-| In-app messages | `lib/core/views/widgets/pushlog_toast.dart` |
-| Empty states | `lib/core/views/widgets/empty_state.dart` |
-| Initials avatars | `lib/core/views/widgets/avatar_badge.dart` |
+| Colours and the four themes | `lib/core/configs/app_theme.dart` |
+| Typefaces and sizes | `lib/core/configs/app_type.dart` |
+| Page measurements | `lib/core/configs/app_layout.dart` |
+| Corners | `lib/core/configs/app_radius.dart` |
+| Durations and curves | `lib/core/configs/app_motion.dart` |
+| Taps you can feel | `lib/core/configs/app_haptics.dart` |
+| Icons (Phosphor, cut down to the ones in use) | `lib/core/configs/app_icons.dart` |
+| Marks | `lib/core/views/widgets/rep_marks*.dart`, `rep_lane.dart` |
+| Buttons | `pushlog_button.dart`, `button_tone.dart`, `button_size.dart` |
+| Pages, sheets, tabs | `pushlog_page.dart`, `pushlog_sheet.dart`, `pushlog_tab_bar.dart` |
+| Messages | `notice.dart` |
+| The watches | `ios/PushlogWatch/WatchTheme.swift`, `android/wear/…/WearTheme.kt` |
 
-Screens must not hard-code a colour, size, gap, or duration. If a value is
-missing, add it to the scale so it exists exactly once.
+`flutter test tool/screens` draws every page in light and dark. Look at them
+after changing anything above.
 
-## Colors
+## Colour
 
-Every neutral sits on a warm olive axis — hue ≈ 74°, saturation 9–14% — so
-the light and dark themes read as the same product rather than two
-inversions of it. Signal Lime shares that hue, which is why the accent
-feels native to the neutrals instead of pasted on top of them.
+Each colour means one thing.
 
-Colours are defined as fixed ramps. Never lighten or darken at the call
-site: the accent ramp rotates hue from 66° at its palest tint to 80° at its
-deepest shade, because lightening a saturated colour without rotating it
-toward yellow drains the life out of it.
+- **Lime** is reps you have done, and nothing else. It is never a button, a
+  link or a highlight. When the day is finished the whole page turns lime.
+- **Blue** is body weight, and the one point under your finger.
+- **Red** is heart rate, and anything that deletes.
+- **Ink** is words and buttons.
+- **Grey lanes** are friends, so a lime lane is always yours.
 
-### Primary
+There are four themes: `light`, `dark`, `finished` for a day that is done, and
+`floor` for counting. The counting screen stays dark in a light room because
+it is read from an arm's length away.
 
-- **Signal Lime (`accent500`):** primary actions, active progress,
-  selection, and earned completion. Never a general background treatment.
-- **Accent Ink:** lime as *text*. The raw accent cannot carry text on
-  paper, so the light theme uses a deep lime ink instead.
+Nothing is told by colour alone. Depth has height, sets have numbers, and
+every state has words.
 
-### Neutral
+Words reach at least 4.5:1 on whatever they sit on, and marks at least 3:1.
+`test/core/configs/app_theme_test.dart` checks every pair in every theme.
 
-- **Warm Black / Deep Carbon / Raised Carbon:** dark canvas, grouped
-  surface, and the one step above it used for overlays.
-- **Chalk / Paper:** primary text on dark, and the light canvas.
-- **Warm Gray / Graphite:** secondary text for dark and light themes.
-- **Dividers:** structural separators, not decorative borders.
+## Type
 
-### Semantic
+**Barlow Condensed** is for numbers and the largest titles. It is narrow, so
+"132/150" fits the width of a phone at a size you can read from the floor.
+**Barlow** is for everything you read as a sentence.
 
-Danger and warning have separate inks per theme, each verified against the
-surface it sits on. Success reuses Signal Lime: in a training ledger,
-"done" and "next" are the same signal, and a second green would dilute it.
+- The number leads. On Today it is the largest thing on the page, and on the
+  counting screen it is nearly all of it.
+- Sentence case everywhere. No all-caps labels and no widened letters.
+- Figures line up in columns only where they sit in a column or tick in place.
+- Text grows with the phone's setting. Where a fixed lane cannot, the words
+  move under it rather than being cut off.
 
-### Named Rules
+## Buttons
 
-**The One Signal Rule.** Signal Lime has one job on each screen: identify
-the next action or the most important current state. Today's count is not
-lime while the target is outstanding — the block *becomes* lime when the
-target is met, so the accent is the reward.
+- **Main**: solid ink. The one thing to do next, at most one on a page.
+- **Quiet**: the colour of an empty lane. Available, not pushing.
+- **Remove**: quiet, with red words, on the page that offers it.
+- **Remove for good**: soft red, on the sheet that has just said what is lost.
 
-**The Warm Neutral Rule.** Pure black and pure white are prohibited. Every
-neutral stays slightly warm so both themes feel related.
+Everything that can be done is visible and says what it does. A swipe or a
+long press may be a shortcut, and is never the only way in.
 
-**The Color Independence Rule.** Every state communicated with colour must
-also have text, shape, progress, or an icon behind it.
+Nothing is smaller than 44 by 44 to tap. A control settles slightly under a
+finger. There is no ripple.
 
-**The No Alpha Ink Rule.** Text on a coloured background gets a hand-picked
-colour in that background's own hue. Dropping the opacity of black over
-Signal Lime leaks the lime through and reads as disabled.
+## Pages
 
-### Contrast
+Four tabs: Today, History, Friends, You. The tab you are on is solid and bold,
+so it can be told apart without colour.
 
-All pairings meet WCAG AA. Verified ratios:
+Groups are separated by space and a thin rule. There are no cards, shadows,
+floating buttons or overlapping surfaces. A sheet rises over the page for one
+short job and says what its button will do: "Add 10 reps", not "Save".
 
-| Pairing | Ratio |
-|---|---|
-| On-accent ink on Signal Lime | 13.7:1 |
-| On-accent muted on Signal Lime | 5.9:1 |
-| Signal Lime on Warm Black | 13.9:1 |
-| Warm Gray on Warm Black | 7.9:1 |
-| Graphite on Paper | 5.1:1 |
-| Tertiary ink (dark / light) | 6.0:1 / 6.4:1 |
-| Danger ink (dark / light) | 5.1:1 / 5.2:1 |
-| Warning ink (dark / light) | 8.7:1 / 5.8:1 |
+Messages appear at the top, in the opposite of the page colour, because the
+bottom is where the thumb is. One that can be undone carries Undo.
 
-## Typography
+A page with nothing in it says what it is for and offers the first step.
 
-**All faces:** the platform system sans. There is no monospace face; the
-`labelMono` name that once implied one has been retired.
-
-Sizes are hand-picked rather than generated from a ratio, because a modular
-scale produces fractional sizes that round inconsistently and leaves gaps
-exactly where the UI needs one.
-
-### Families
-
-- **Metric** — training numbers. Heavy, tightly tracked, and always set
-  with **tabular figures** so a counter animating from 9 to 10 does not
-  shift the glyphs beside it.
-- **Heading** and **body** — proportional figures, normal tracking. Prose
-  is capped at roughly 65 characters per line.
-- **Label** — small, semi-bold, for metadata and controls. `overline` is
-  the all-caps variant, opened up by ~0.12em.
-
-### Named Rules
-
-**The Number Leads Rule.** Training values lead through size and weight.
-Labels explain them without competing — a caption is set smaller *and*
-lighter than the figure above it.
-
-**The Sentence Case Rule.** Uppercase is for short labels only. Sentences,
-instructions, and error messages are sentence case; all-caps prose is
-slower to read and reads as shouting.
-
-**The Floor Rule.** Nothing renders below 10pt. Requests for smaller sizes
-are clamped in the token, not honoured.
-
-**The Baseline Rule.** Mixed type sizes on one row align on the baseline,
-never on centre.
-
-## Elevation
-
-Pushlog is flat at rest and uses no decorative shadows. Depth comes from
-background tone, divider lines, and state changes. Shadows are reserved for
-surfaces that genuinely float above moving content — toasts, sheets, and
-dialogs — and each is built from two layers: a soft cast shadow plus a
-tighter ambient shadow where the surface blocks light from reaching
-underneath it.
-
-### Named Rules
-
-**The Ledger Plane Rule.** Core content lives on one plane. If a screen
-resembles a pile of cards, the hierarchy is wrong.
-
-**The One Boundary Rule.** A tone change and a border say the same thing
-twice. A surface that already sits a step off its background carries no
-border.
-
-**The Inset Edge Rule.** Avatars and any user-supplied imagery get an inset
-hairline rather than a border, so the edge is defined without a hard stroke
-that clashes with the content underneath.
+On a tablet the same page is drawn larger (`TabletZoom`). On a phone turned on
+its side it keeps to a column.
 
 ## Motion
 
-Every duration routes through `AppMotion.duration(context, …)`, which
-returns zero when the platform asks for reduced motion. Reading the media
-query at the call site is the most common accessibility regression in the
-app; the helper exists so it cannot happen.
+Things move to explain a change, never to decorate one. A mark rises when a
+rep is counted, a lane fills, and the page takes half a second to turn lime so
+that it is seen. Every duration goes through `AppMotion.duration`, which is
+zero for anyone who has asked their phone for less motion.
 
-Deceleration curves (`easeOutQuart`, `easeOutCubic`) for anything entering
-the screen. No bounce, no elastic.
+## The words
 
-## Components
+Short, plain and exact. Say what happened and what to do next. "4 to go in set
+3" rather than "Almost there!". Rest is part of the plan and is never called a
+miss, and nothing here shames anyone. Say "about" when a figure is an
+estimate, and say where it came from.
 
-### Buttons
+## Without seeing it
 
-Three variants map to the page's action pyramid — **primary** (Signal
-Lime), **secondary** (solid neutral), **ghost** (outline). A screen gets
-one primary. Destructive actions stay quiet on the page that offers them
-and become primary only inside their own confirmation dialog.
+`test/app/views/screen_reader_test.dart` opens every page as a screen reader
+does. Everything that can be tapped says what it is, nothing is said twice, and
+two controls on one row can each be reached.
 
-Minimum height 44pt, 56pt for the standard control. Press feedback is a
-slight settle rather than an ink ripple, which washes out on large flat
-cells.
+A set can be counted by hand wherever the camera cannot be used.
 
-### In-app messages
+## Never
 
-`PushlogToast` replaces `SnackBar`. Messages appear at the **top** of the
-screen — the bottom belongs to the action strip and the tab bar, the exact
-region a thumb occupies mid-set.
-
-Four tones — success, info, warning, danger — each with an icon and a 4px
-stripe so the meaning never rests on colour alone. A draining hairline
-shows the time remaining, the card can be swiped up or dismissed outright,
-and it can carry a single action such as Undo.
-
-### Cards / Containers
-
-Square-ish and architectural: 18px for cards, 24px for the primary daily
-block. No shadow at rest, no border when a tone change already separates
-the surface. Internal padding 20px for compact groups, 24px at screen
-edges.
-
-### Inputs / Fields
-
-Full-width, recessed one tonal step below the page (darker reads as
-further away), 56px minimum height. Validation is answered as the user
-types, not on submit. Errors use the danger ink with an icon.
-
-### Navigation
-
-Four stable destinations: Today, History, Friends, You. Every glyph comes
-from the rounded family — mixing rounded and outlined icons is invisible in
-isolation and obvious in a row of four. Selection is carried by ink level,
-text weight, and an accent rule, so it survives a greyscale screenshot.
-
-### Empty states
-
-Treated as onboarding, not as errors. Icon, what the feature is for, and
-the one action that fills it. Chrome that operates on nothing — filters,
-summary rows of zeroes — is hidden while the state is showing.
-
-### Daily Target
-
-Pushlog's signature component. Today's count sits at 72pt on a neutral
-surface with a lime progress track while the target is outstanding; the
-whole block turns lime on completion. It reveals plan rationale
-progressively rather than placing every metric on the home screen.
-
-## Do's and Don'ts
-
-### Do:
-
-- **Do** make today's target and next action understandable within one glance.
-- **Do** reserve Signal Lime for active, selected, completed, and primary-action states.
-- **Do** take every colour, size, gap, radius, and duration from the token files.
-- **Do** use spacing to create rhythm rather than wrapping every section in a card.
-- **Do** keep celebrations brief, earned, and optional through the selected coaching style.
-- **Do** support dynamic text, reduced motion, VoiceOver, TalkBack, and 44-by-44-point touch targets.
-- **Do** provide manual alternatives when camera, HealthKit, or watch features are unavailable.
-
-### Don't:
-
-- **Don't** use childish mascots, cartoon-heavy fitness experiences, or imitation-Duolingo visuals.
-- **Don't** build noisy badge walls, multiple currencies, constant confetti, or gamification that competes with the workout.
-- **Don't** use punitive streak mechanics, guilt-driven notifications, or language that frames rest as failure.
-- **Don't** set prose, errors, or instructions in all caps.
-- **Don't** put grey or translucent text on a coloured background.
-- **Don't** pair a tone change with a border, or scale an icon up to fill a space.
-- **Don't** foreground every available metric like a generic fitness dashboard.
-- **Don't** make medical or performance claims without transparent calculations and evidence.
-- **Don't** use glassmorphism, gradient text, decorative side stripes, nested cards, or saturated inactive states.
+- Lime for a button, a link, a heading or decoration.
+- A depth that was not measured.
+- Someone else's depth, times or body weight, unless they chose to share it.
+- Mascots, badges, coins, confetti, or guilt.
+- Medical, calorie or body-shape claims.
+- Shadows, outlined text boxes, or all-caps labels.

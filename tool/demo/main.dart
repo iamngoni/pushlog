@@ -11,6 +11,9 @@
 //
 //   flutter run --flavor development -t tool/demo/main.dart
 //
+// On an iPhone the Xcode project picks the file instead. Set FLUTTER_TARGET
+// there to this one while you need it.
+//
 // Their account and the server are made up as well and kept in memory, so
 // nothing done here reaches anyone. The camera, the watch, the reminders and
 // the health app are the phone's own.

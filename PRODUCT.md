@@ -12,13 +12,13 @@ People use Pushlog in short daily moments, during a live workout, or while revie
 
 ## Product Purpose
 
-Pushlog turns a longer-term push-up goal into a realistic plan and a simple daily practice. Onboarding establishes the user's current ability, desired outcome, preferred schedule, constraints, and coaching style. The app translates that into an adjustable progression, tracks manual or live sessions, and adapts future targets to actual performance.
+Pushlog turns a longer-term push-up goal into a realistic plan and a simple daily practice. Setting up asks for a best set and some days, and nothing it can work out or leave for later. The app turns that into an adjustable plan, counts sets with the front camera or takes them by hand, and moves the plan with what was actually done.
 
 Success means the user can begin quickly, complete today's work confidently, understand their progress, and return consistently without feeling punished for rest days or missed sessions.
 
 ## Brand Personality
 
-Disciplined, encouraging, and precise. The core product feels mature and calm, while onboarding lets users choose a quieter coaching style or a more energetic one. Celebrations are brief and earned. Copy is direct, positive, and never shaming.
+Disciplined, encouraging, and precise. Every rep leaves a mark that says how deep it went, and that picture does most of the talking. Celebrations are brief and earned: finish the day and the page turns lime. Copy is direct, positive, and never shaming.
 
 ## Anti-references
 
