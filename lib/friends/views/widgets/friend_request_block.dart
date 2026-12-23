@@ -16,6 +16,7 @@ import 'package:pushlog/core/views/widgets/button_size.dart';
 import 'package:pushlog/core/views/widgets/button_tone.dart';
 import 'package:pushlog/core/views/widgets/portrait.dart';
 import 'package:pushlog/core/views/widgets/pushlog_button.dart';
+import 'package:pushlog/core/views/widgets/whole_words.dart';
 import 'package:pushlog/friends/models/friend_request.dart';
 import 'package:pushlog/l10n/l10n.dart';
 
@@ -34,6 +35,9 @@ class FriendRequestBlock extends StatelessWidget {
   final VoidCallback onAccept;
   final VoidCallback onDecline;
 
+  /// The least room, at the usual text size, for both answers on one line.
+  static const double sideBySide = 300;
+
   String? askedOn(AppLocalizations l10n) {
     final asked = request.createdAt?.toLocal();
     if (asked == null) return null;
@@ -49,6 +53,19 @@ class FriendRequestBlock extends StatelessWidget {
     final theme = AppTheme.of(context);
     final l10n = context.l10n;
     final asked = askedOn(l10n);
+    final needed = MediaQuery.textScalerOf(context).scale(sideBySide);
+    final decline = PushlogButton(
+      label: l10n.decline,
+      tone: ButtonTone.quiet,
+      size: ButtonSize.medium,
+      onPressed: isBusy ? null : onDecline,
+    );
+    final accept = PushlogButton(
+      label: l10n.acceptAndShare,
+      size: ButtonSize.medium,
+      isBusy: isBusy,
+      onPressed: onAccept,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Column(
@@ -68,7 +85,7 @@ class FriendRequestBlock extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    WholeWords(
                       l10n.friendWantsToJoin(request.label),
                       style: AppType.number(30, color: theme.ink),
                     ),
@@ -80,28 +97,20 @@ class FriendRequestBlock extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                flex: 120,
-                child: PushlogButton(
-                  label: l10n.decline,
-                  tone: ButtonTone.quiet,
-                  size: ButtonSize.medium,
-                  onPressed: isBusy ? null : onDecline,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 232,
-                child: PushlogButton(
-                  label: l10n.acceptAndShare,
-                  size: ButtonSize.medium,
-                  isBusy: isBusy,
-                  onPressed: onAccept,
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, room) => room.maxWidth < needed
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 10,
+                    children: [accept, decline],
+                  )
+                : Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(flex: 120, child: decline),
+                      Expanded(flex: 232, child: accept),
+                    ],
+                  ),
           ),
         ],
       ),

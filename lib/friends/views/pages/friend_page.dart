@@ -26,6 +26,7 @@ import 'package:pushlog/core/views/widgets/pushlog_button.dart';
 import 'package:pushlog/core/views/widgets/pushlog_page.dart';
 import 'package:pushlog/core/views/widgets/section_heading.dart';
 import 'package:pushlog/core/views/widgets/square_button.dart';
+import 'package:pushlog/core/views/widgets/whole_words.dart';
 import 'package:pushlog/friends/models/friend_activity.dart';
 import 'package:pushlog/friends/models/friend_profile.dart';
 import 'package:pushlog/friends/models/week_duel.dart';
@@ -174,7 +175,7 @@ class _FriendPageState extends State<FriendPage> {
             children: [
               Semantics(
                 header: true,
-                child: Text(
+                child: WholeWords(
                   duel.headline(name, l10n),
                   style: AppType.number(29, color: theme.ink),
                 ),

@@ -12,6 +12,7 @@ import 'package:pushlog/core/utils/calendar.dart';
 import 'package:pushlog/core/utils/format.dart';
 import 'package:pushlog/core/views/widgets/big_number.dart';
 import 'package:pushlog/core/views/widgets/button_tone.dart';
+import 'package:pushlog/core/views/widgets/fitting_text.dart';
 import 'package:pushlog/core/views/widgets/lock_note.dart';
 import 'package:pushlog/core/views/widgets/pushlog_button.dart';
 import 'package:pushlog/l10n/l10n.dart';
@@ -168,22 +169,23 @@ class _LogWeightSheetState extends State<LogWeightSheet> {
               Padding(
                 padding: side,
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
+                  spacing: 12,
                   children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          l10n.weightToday,
-                          style: AppType.section(theme.ink),
-                        ),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.weightToday,
+                        style: AppType.section(theme.ink),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Text(
-                      formatDay(today),
-                      style: AppType.meta(theme.ink2),
+                    Flexible(
+                      child: FittingText(
+                        [formatDay(today), formatDayBrief(today)],
+                        style: AppType.meta(theme.ink2),
+                      ),
                     ),
                   ],
                 ),

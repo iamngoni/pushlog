@@ -30,6 +30,9 @@ class MonthTotal extends StatelessWidget {
   /// False for someone who has never logged a rep.
   final bool hasHistory;
 
+  /// How much of the row the number can have before it gets smaller.
+  static const double mostOfRow = 0.55;
+
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.of(context);
@@ -56,41 +59,44 @@ class MonthTotal extends StatelessWidget {
       );
     }
     return MergeSemantics(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.bottomLeft,
-              child: BigNumber(
-                formatCount(summary.reps),
-                size: 92,
-                spacing: -1.6,
-                color: theme.ink,
+      child: LayoutBuilder(
+        builder: (context, room) => Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: room.maxWidth * mostOfRow),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.bottomLeft,
+                child: BigNumber(
+                  formatCount(summary.reps),
+                  size: 92,
+                  spacing: -1.6,
+                  color: theme.ink,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.historyRepsOnDays(summary.reps, summary.daysTrained),
-                  style: AppType.row(theme.ink, weight: FontWeight.w600),
-                ),
-                Text(
-                  l10n.historyBestAverage(
-                    formatCount(summary.best),
-                    formatCount(summary.average),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.historyRepsOnDays(summary.reps, summary.daysTrained),
+                    style: AppType.row(theme.ink, weight: FontWeight.w600),
                   ),
-                  style: AppType.detail(theme.ink2),
-                ),
-              ],
+                  Text(
+                    l10n.historyBestAverage(
+                      formatCount(summary.best),
+                      formatCount(summary.average),
+                    ),
+                    style: AppType.detail(theme.ink2),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

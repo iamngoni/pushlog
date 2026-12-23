@@ -16,13 +16,15 @@ class Portrait extends StatelessWidget {
   const Portrait({
     required this.initials,
     this.photoUrl,
-    this.size = 40,
+    this.size = usualSize,
     super.key,
   });
 
   final String initials;
   final String? photoUrl;
   final double size;
+
+  static const double usualSize = 40;
 
   /// Google hands out a 96 pixel photo unless asked for more.
   static String? sharpUrl(String? url, int pixels) {

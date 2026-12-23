@@ -19,6 +19,7 @@ import 'package:pushlog/core/utils/share_text.dart';
 import 'package:pushlog/core/views/widgets/button_size.dart';
 import 'package:pushlog/core/views/widgets/press_feedback.dart';
 import 'package:pushlog/core/views/widgets/pushlog_button.dart';
+import 'package:pushlog/core/views/widgets/shrinking_text.dart';
 import 'package:pushlog/friends/models/friend_profile.dart';
 import 'package:pushlog/friends/views/widgets/board_lane.dart';
 import 'package:pushlog/friends/views/widgets/friends_header.dart';
@@ -118,13 +119,9 @@ class FriendsAlone extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(l10n.sendYours, style: AppType.meta(theme.ink2)),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            handle,
-                            maxLines: 1,
-                            style: AppType.number(33, color: theme.ink),
-                          ),
+                        ShrinkingText(
+                          handle,
+                          style: AppType.number(33, color: theme.ink),
                         ),
                       ],
                     ),

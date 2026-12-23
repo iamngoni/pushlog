@@ -14,6 +14,7 @@ import 'package:pushlog/core/configs/app_type.dart';
 import 'package:pushlog/core/views/widgets/button_size.dart';
 import 'package:pushlog/core/views/widgets/button_tone.dart';
 import 'package:pushlog/core/views/widgets/pushlog_button.dart';
+import 'package:pushlog/core/views/widgets/shrinking_text.dart';
 import 'package:pushlog/l10n/l10n.dart';
 
 /// The tab's name, and the way to add someone.
@@ -33,13 +34,13 @@ class FriendsHeader extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(
+            child: ShrinkingText(
               l10n.friendsTitle,
-              maxLines: 1,
               style: AppType.number(40, color: theme.ink),
             ),
           ),
         ),
+        const SizedBox(width: 12),
         PushlogButton(
           label: requests == 0 ? l10n.addFriend : l10n.friendRequests(requests),
           icon: AppIcons.addFriend,

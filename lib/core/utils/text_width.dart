@@ -9,11 +9,14 @@
 
 import 'package:flutter/widgets.dart';
 
-/// How wide [text] will be drawn, for the few places that have to decide
-/// where to put it before drawing it.
+/// How wide a `Text` of [text] would be here, for the few places that have to
+/// decide where to put it before drawing it.
 double textWidth(BuildContext context, String text, TextStyle style) {
   final painter = TextPainter(
-    text: TextSpan(text: text, style: style),
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(context).style.merge(style),
+    ),
     textDirection: TextDirection.ltr,
     textScaler: MediaQuery.textScalerOf(context),
     maxLines: 1,

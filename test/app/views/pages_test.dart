@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/cut_words.dart';
 import '../../support/demo_app.dart';
 import '../../support/demo_services.dart';
 import '../../support/fonts.dart';
@@ -18,7 +19,8 @@ import '../../support/pages.dart';
 
 /// Opens every page there is on the phones that have the least room, and
 /// on tablets both ways round.
-/// Anything that does not fit fails the test by itself.
+/// Anything that sticks out fails the test by itself. Words that were cut
+/// to make them fit have to be looked for.
 void main() {
   setUpAll(loadFonts);
   setUp(prepareServices);
@@ -65,6 +67,7 @@ void main() {
             textPercent: textPercent,
           );
           await screen.then?.call(tester);
+          expect(cutWords(tester), isEmpty);
         });
       }
     });

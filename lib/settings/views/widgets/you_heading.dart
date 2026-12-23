@@ -18,6 +18,7 @@ import 'package:pushlog/core/views/widgets/button_size.dart';
 import 'package:pushlog/core/views/widgets/button_tone.dart';
 import 'package:pushlog/core/views/widgets/portrait.dart';
 import 'package:pushlog/core/views/widgets/pushlog_button.dart';
+import 'package:pushlog/core/views/widgets/shrinking_text.dart';
 import 'package:pushlog/l10n/l10n.dart';
 import 'package:pushlog/settings/views/widgets/username_sheet.dart';
 
@@ -49,10 +50,8 @@ class YouHeading extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text(
+                child: ShrinkingText(
                   hasName ? given : handle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: AppType.number(
                     hasName ? 40 : 32,
                     color: theme.ink,
@@ -61,12 +60,7 @@ class YouHeading extends StatelessWidget {
                 ),
               ),
               if (hasName)
-                Text(
-                  handle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.meta(theme.ink2),
-                ),
+                ShrinkingText(handle, style: AppType.meta(theme.ink2)),
             ],
           ),
         ),

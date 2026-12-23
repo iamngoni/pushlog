@@ -314,6 +314,35 @@ final List<Screen> pages = [
   ),
   const Screen('friend-add', AddFriendPage.new, friends: Demo.friends),
   Screen(
+    'today-long-names',
+    home,
+    workout: () => Demo.workout(todays: Demo.partOfToday),
+    friends: Demo.longNamed,
+  ),
+  Screen(
+    'today-done-long-names',
+    home,
+    workout: () => Demo.workout(todays: Demo.allOfToday),
+    friends: () => Demo.longNamed(mine: 42),
+  ),
+  Screen(
+    'friends-long-names',
+    home,
+    workout: () => Demo.workout(todays: Demo.partOfToday),
+    friends: Demo.longNamed,
+    then: openTab('Friends'),
+  ),
+  Screen(
+    'friend-long-name',
+    () => FriendPage(friend: Demo.board(names: Demo.longNames).first),
+    workout: () => Demo.workout(todays: Demo.partOfToday),
+  ),
+  const Screen(
+    'friend-add-long-names',
+    AddFriendPage.new,
+    friends: Demo.longNamed,
+  ),
+  Screen(
     'you',
     home,
     workout: () => Demo.workout(todays: Demo.partOfToday),

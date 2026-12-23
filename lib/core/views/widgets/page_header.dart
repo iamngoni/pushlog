@@ -12,6 +12,7 @@ import 'package:pushlog/core/configs/app_icons.dart';
 import 'package:pushlog/core/configs/app_layout.dart';
 import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/configs/app_type.dart';
+import 'package:pushlog/core/views/widgets/shrinking_text.dart';
 import 'package:pushlog/core/views/widgets/square_button.dart';
 import 'package:pushlog/l10n/l10n.dart';
 
@@ -49,11 +50,9 @@ class PageHeader extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
+              child: ShrinkingText(
                 title ?? '',
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                alignment: Alignment.center,
                 style: isStep
                     ? AppType.meta(theme.ink2)
                     : AppType.section(theme.ink),

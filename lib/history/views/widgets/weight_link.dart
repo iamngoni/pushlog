@@ -54,6 +54,7 @@ class WeightLink extends StatelessWidget {
             constraints: const BoxConstraints(
               minHeight: AppLayout.minTapTarget,
             ),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             decoration: BoxDecoration(
               border: Border.symmetric(
                 horizontal: BorderSide(color: theme.line),
@@ -76,12 +77,7 @@ class WeightLink extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    detail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.meta(theme.ink2),
-                  ),
+                  child: Text(detail, style: AppType.meta(theme.ink2)),
                 ),
                 const SizedBox(width: 10),
                 Icon(AppIcons.right, size: 14, color: theme.ink2),

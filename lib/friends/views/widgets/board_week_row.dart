@@ -15,6 +15,7 @@ import 'package:pushlog/core/utils/format.dart';
 import 'package:pushlog/core/views/widgets/big_number.dart';
 import 'package:pushlog/core/views/widgets/portrait.dart';
 import 'package:pushlog/core/views/widgets/press_feedback.dart';
+import 'package:pushlog/core/views/widgets/shrinking_text.dart';
 import 'package:pushlog/friends/models/friend_profile.dart';
 import 'package:pushlog/l10n/l10n.dart';
 
@@ -73,12 +74,7 @@ class BoardWeekRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.row(theme.ink),
-            ),
+            child: ShrinkingText(name, style: AppType.row(theme.ink)),
           ),
           number(runner.weekCount, weekWidth, isBest: leadsWeek),
           number(runner.totalAllTime, totalWidth, isBest: leadsTotal),

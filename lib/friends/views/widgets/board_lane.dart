@@ -18,7 +18,9 @@ import 'package:pushlog/core/views/widgets/portrait.dart';
 import 'package:pushlog/core/views/widgets/press_feedback.dart';
 import 'package:pushlog/core/views/widgets/rep_lane.dart';
 import 'package:pushlog/core/views/widgets/rep_lane_geometry.dart';
+import 'package:pushlog/core/views/widgets/shrinking_text.dart';
 import 'package:pushlog/friends/models/friend_profile.dart';
+import 'package:pushlog/friends/models/name_spot.dart';
 import 'package:pushlog/l10n/l10n.dart';
 import 'package:pushlog/workout/models/data/rep_mark.dart';
 
@@ -124,15 +126,17 @@ class BoardLane extends StatelessWidget {
       isFullWidth: false,
     );
     final style = AppType.note(theme.ink, weight: FontWeight.w600);
-    // A short lane has its name beside it rather than spilling out of it.
-    final isInside = textWidth(context, name, style) + 20 <= geometry.fillWidth;
-    final left = isInside || geometry.fillWidth == 0
-        ? 10.0
-        : geometry.fillWidth + 8;
+    final spot = NameSpot.of(
+      name: textWidth(context, name, style),
+      filled: geometry.fillWidth,
+      lane: width,
+    );
     final gap = '$toGo';
     final rest = geometry.trackWidth - geometry.fillWidth;
     final hasGap =
-        toGo > 0 && isInside && rest >= textWidth(context, gap, style) + 12;
+        toGo > 0 &&
+        spot.isInside &&
+        rest >= textWidth(context, gap, style) + 12;
 
     return Stack(
       children: [
@@ -149,14 +153,12 @@ class BoardLane extends StatelessWidget {
           isFullWidth: false,
         ),
         Positioned(
-          left: left,
-          right: 0,
+          left: spot.left,
+          width: spot.width,
           top: 6,
-          child: Text(
+          child: ShrinkingText(
             name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: isInside && runner.isMe
+            style: spot.isInside && runner.isMe
                 ? AppType.note(theme.onLime, weight: FontWeight.w600)
                 : style,
           ),

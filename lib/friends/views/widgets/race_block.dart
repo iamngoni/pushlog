@@ -12,6 +12,7 @@ import 'package:pushlog/core/configs/app_icons.dart';
 import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/configs/app_type.dart';
 import 'package:pushlog/core/views/widgets/press_feedback.dart';
+import 'package:pushlog/core/views/widgets/whole_words.dart';
 import 'package:pushlog/friends/models/race.dart';
 import 'package:pushlog/friends/models/race_standing.dart';
 import 'package:pushlog/friends/views/widgets/race_row.dart';
@@ -51,25 +52,24 @@ class RaceBlock extends StatelessWidget {
         onTap: onOpen,
         scale: 0.99,
         semanticLabel: '${l10n.raceAlone}. ${l10n.raceAloneDetail}',
-        child: SizedBox(
-          height: 64,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
           child: Row(
             children: [
               Expanded(
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(headline, style: AppType.action(theme.ink)),
                     Text(
                       l10n.raceAloneDetail,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: AppType.detail(theme.ink2),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 12),
               Icon(AppIcons.right, size: 14, color: theme.ink2),
             ],
           ),
@@ -111,12 +111,7 @@ class RaceBlock extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Expanded(
-                child: Text(
-                  headline,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.action(theme.ink),
-                ),
+                child: WholeWords(headline, style: AppType.action(theme.ink)),
               ),
               const SizedBox(width: 12),
               Text(

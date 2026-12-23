@@ -10,7 +10,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/configs/app_type.dart';
+import 'package:pushlog/core/utils/text_width.dart';
 import 'package:pushlog/core/views/widgets/portrait.dart';
+import 'package:pushlog/core/views/widgets/shrinking_text.dart';
 
 /// Someone, and what can be done about them.
 class PersonRow extends StatelessWidget {
@@ -27,13 +29,19 @@ class PersonRow extends StatelessWidget {
   final List<Widget> actions;
   final bool hasRule;
 
-  /// Past this, two buttons and a name no longer fit on one line.
-  static const double largeText = 1.2;
+  /// Roughly what a button takes at the usual text size, with the space
+  /// before it.
+  static const double perAction = 100;
 
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.of(context);
-    final isLarge = MediaQuery.textScalerOf(context).scale(10) > largeText * 10;
+    final style = AppType.row(theme.ink, weight: FontWeight.w600);
+    final needed =
+        Portrait.usualSize +
+        12 +
+        textWidth(context, name, style) +
+        MediaQuery.textScalerOf(context).scale(perAction) * actions.length;
     final person = Row(
       children: [
         Portrait(
@@ -42,12 +50,7 @@ class PersonRow extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.row(theme.ink, weight: FontWeight.w600),
-          ),
+          child: ShrinkingText(name, style: style),
         ),
       ],
     );
@@ -62,22 +65,25 @@ class PersonRow extends StatelessWidget {
       decoration: BoxDecoration(
         border: hasRule ? Border(bottom: BorderSide(color: theme.line)) : null,
       ),
-      child: isLarge
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                person,
-                const SizedBox(height: 8),
-                Align(alignment: Alignment.centerRight, child: buttons),
-              ],
-            )
-          : Row(
-              children: [
-                Expanded(child: person),
-                const SizedBox(width: 12),
-                buttons,
-              ],
-            ),
+      child: LayoutBuilder(
+        builder: (context, room) => room.maxWidth < needed
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  person,
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerRight, child: buttons),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: person),
+                  const SizedBox(width: 12),
+                  buttons,
+                ],
+              ),
+      ),
     );
   }
 }

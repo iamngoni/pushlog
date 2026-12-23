@@ -10,6 +10,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/configs/app_type.dart';
+import 'package:pushlog/core/views/widgets/whole_words.dart';
 
 /// Names the group of rows under it, with one fact beside it if there is
 /// one worth knowing.
@@ -32,7 +33,7 @@ class SectionHeading extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(title, style: AppType.section(theme.ink)),
+              child: WholeWords(title, style: AppType.section(theme.ink)),
             ),
           ),
           if (fact != null) ...[

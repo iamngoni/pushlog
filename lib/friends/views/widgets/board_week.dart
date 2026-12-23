@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/configs/app_type.dart';
+import 'package:pushlog/core/views/widgets/whole_words.dart';
 import 'package:pushlog/friends/models/friend_profile.dart';
 import 'package:pushlog/friends/models/race.dart';
 import 'package:pushlog/friends/views/widgets/board_week_row.dart';
@@ -48,7 +49,7 @@ class BoardWeek extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(
+                  child: WholeWords(
                     race.weekLeader(l10n),
                     style: AppType.section(theme.ink),
                   ),

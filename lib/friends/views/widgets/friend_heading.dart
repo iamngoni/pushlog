@@ -12,6 +12,7 @@ import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/configs/app_type.dart';
 import 'package:pushlog/core/utils/format.dart';
 import 'package:pushlog/core/views/widgets/portrait.dart';
+import 'package:pushlog/core/views/widgets/shrinking_text.dart';
 import 'package:pushlog/friends/models/friend_profile.dart';
 import 'package:pushlog/l10n/l10n.dart';
 
@@ -39,13 +40,9 @@ class FriendHeading extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    friend.label,
-                    maxLines: 1,
-                    style: AppType.number(42, color: theme.ink),
-                  ),
+                child: ShrinkingText(
+                  friend.label,
+                  style: AppType.number(42, color: theme.ink),
                 ),
               ),
               Text(

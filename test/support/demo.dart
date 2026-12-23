@@ -217,8 +217,21 @@ abstract final class Demo {
     photoUrl: 'https://demo.example/$name.png',
   );
 
-  static List<FriendProfile> board({int mine = 32, int week = 74}) => [
-    friend('maya', today: 44, week: 118, total: 3120, streak: 8, best: 82),
+  static const List<String> names = ['maya', 'samtrains', 'jordanpushes'];
+
+  /// As long as a username can be.
+  static const List<String> longNames = [
+    'maximilian_strongarm',
+    'bartholomew_mcmahon1',
+    'wilhelmina_mcwilliam',
+  ];
+
+  static List<FriendProfile> board({
+    int mine = 32,
+    int week = 74,
+    List<String> names = names,
+  }) => [
+    friend(names[0], today: 44, week: 118, total: 3120, streak: 8, best: 82),
     FriendProfile(
       uid: me.uid,
       label: me.username!,
@@ -229,26 +242,37 @@ abstract final class Demo {
       photoUrl: me.photoUrl,
       isMe: true,
     ),
-    friend('samtrains', today: 27, week: 96, total: 2510, streak: 5),
-    friend('jordanpushes', today: 18, week: 52, total: 1975, streak: 3),
+    friend(names[1], today: 27, week: 96, total: 2510, streak: 5),
+    friend(names[2], today: 18, week: 52, total: 1975, streak: 3),
   ];
 
-  static FriendsState friends({int mine = 32, bool hasRequest = true}) =>
-      FriendsState(
-        leaderboard: board(mine: mine),
-        friendIds: const {'maya', 'samtrains', 'jordanpushes'},
-        incomingRequests: [
-          if (hasRequest)
-            FriendRequest(
-              uid: 'tendai',
-              username: 'tendaim',
-              label: 'tendaim',
-              photoUrl: 'https://demo.example/tendai.png',
-              createdAt: now.subtract(const Duration(hours: 2)),
-            ),
-        ],
-        incomingRequestIds: {if (hasRequest) 'tendai'},
-      );
+  static FriendsState friends({
+    int mine = 32,
+    bool hasRequest = true,
+    List<String> names = names,
+    String asking = 'tendaim',
+  }) => FriendsState(
+    leaderboard: board(mine: mine, names: names),
+    friendIds: {...names},
+    incomingRequests: [
+      if (hasRequest)
+        FriendRequest(
+          uid: 'tendai',
+          username: asking,
+          label: asking,
+          photoUrl: 'https://demo.example/tendai.png',
+          createdAt: now.subtract(const Duration(hours: 2)),
+        ),
+    ],
+    incomingRequestIds: {if (hasRequest) 'tendai'},
+  );
+
+  /// Everyone picked the longest username they could.
+  static FriendsState longNamed({int mine = 32}) => friends(
+    mine: mine,
+    names: longNames,
+    asking: 'tendai_muchengeti_jr',
+  );
 
   static FriendActivity get maya {
     final sessions = <WorkoutSession>[];

@@ -12,6 +12,7 @@ import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/configs/app_type.dart';
 import 'package:pushlog/core/views/widgets/big_number.dart';
 import 'package:pushlog/core/views/widgets/portrait.dart';
+import 'package:pushlog/core/views/widgets/shrinking_text.dart';
 import 'package:pushlog/friends/views/widgets/trend_painter.dart';
 import 'package:pushlog/l10n/l10n.dart';
 import 'package:pushlog/weight/models/data/weight_entry.dart';
@@ -76,18 +77,8 @@ class WeighInRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.row(theme.ink),
-                  ),
-                  Text(
-                    detailFor(l10n),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.detail(theme.ink2),
-                  ),
+                  ShrinkingText(name, style: AppType.row(theme.ink)),
+                  Text(detailFor(l10n), style: AppType.detail(theme.ink2)),
                 ],
               ),
             ),

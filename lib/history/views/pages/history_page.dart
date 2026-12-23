@@ -11,6 +11,7 @@ import 'package:pushlog/core/configs/app_type.dart';
 import 'package:pushlog/core/utils/calendar.dart';
 import 'package:pushlog/core/utils/format.dart';
 import 'package:pushlog/core/views/widgets/rep_lane_geometry.dart';
+import 'package:pushlog/core/views/widgets/shrinking_text.dart';
 import 'package:pushlog/core/views/widgets/square_button.dart';
 import 'package:pushlog/history/models/month_summary.dart';
 import 'package:pushlog/history/views/widgets/day_row.dart';
@@ -197,9 +198,8 @@ class _HistoryPageState extends State<HistoryPage> {
                   child: Semantics(
                     header: true,
                     liveRegion: true,
-                    child: Text(
+                    child: ShrinkingText(
                       formatMonth(shown, now: widget.day),
-                      maxLines: 1,
                       style: AppType.number(40, color: theme.ink),
                     ),
                   ),

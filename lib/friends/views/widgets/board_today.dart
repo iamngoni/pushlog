@@ -15,6 +15,7 @@ import 'package:pushlog/core/configs/app_type.dart';
 import 'package:pushlog/core/views/widgets/button_size.dart';
 import 'package:pushlog/core/views/widgets/button_tone.dart';
 import 'package:pushlog/core/views/widgets/pushlog_button.dart';
+import 'package:pushlog/core/views/widgets/whole_words.dart';
 import 'package:pushlog/friends/models/friend_profile.dart';
 import 'package:pushlog/friends/models/race.dart';
 import 'package:pushlog/friends/views/widgets/board_lane.dart';
@@ -76,7 +77,7 @@ class _BoardTodayState extends State<BoardToday> {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(
+                child: WholeWords(
                   race.chase(l10n),
                   style: AppType.number(31, color: theme.ink),
                 ),

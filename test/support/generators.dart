@@ -29,6 +29,13 @@ extension PushlogAny on Any {
     (day, minute) => DateTime(day.year, day.month, day.day, 0, minute),
   );
 
+  /// Any username the server would take.
+  Generator<String> get username => listWithLengthInRange(
+    3,
+    21,
+    choose('abcdefghijklmnopqrstuvwxyz0123456789_'.split('')),
+  ).map((letters) => letters.join());
+
   Generator<RepMark> get measuredRep => combine2(
     intInRange(RepMark.shallowest, RepMark.deepest + 1),
     intInRange(8, 80),

@@ -16,6 +16,7 @@ import 'package:pushlog/core/views/widgets/button_size.dart';
 import 'package:pushlog/core/views/widgets/portrait.dart';
 import 'package:pushlog/core/views/widgets/press_feedback.dart';
 import 'package:pushlog/core/views/widgets/pushlog_button.dart';
+import 'package:pushlog/core/views/widgets/whole_words.dart';
 import 'package:pushlog/friends/models/race.dart';
 import 'package:pushlog/friends/views/widgets/race_words.dart';
 import 'package:pushlog/l10n/l10n.dart';
@@ -65,10 +66,8 @@ class DoneRace extends StatelessWidget {
                           const SizedBox(width: 10),
                         ],
                         Expanded(
-                          child: Text(
+                          child: WholeWords(
                             standing.summary(l10n),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                             style: AppType.row(
                               theme.ink,
                               weight: FontWeight.w600,

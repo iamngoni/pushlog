@@ -50,6 +50,8 @@ abstract final class AppType {
     fontSize: size,
     fontWeight: weight,
     height: height,
+    // Material spaces letters out unless it is told not to.
+    letterSpacing: 0,
     color: color,
   );
 

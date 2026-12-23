@@ -38,7 +38,9 @@ void main() {
   for (final screen in pages) {
     testWidgets('${screen.name} can be used without seeing it', (tester) async {
       final handle = tester.ensureSemantics();
-      await tester.open(DemoApp(screen));
+      // Tall enough for every page to be seen whole. A row that is half
+      // scrolled away would pass for one too small to tap.
+      await tester.open(DemoApp(screen), size: const Size(402, 2600));
       await screen.then?.call(tester);
 
       final root = tester
