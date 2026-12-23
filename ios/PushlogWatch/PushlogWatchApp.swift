@@ -28,6 +28,9 @@ final class WatchRuntime {
         self.workoutManager = workoutManager
         sessionManager.workoutManager = workoutManager
         workoutManager.watchSessionManager = sessionManager
+        #if DEBUG
+        if WatchSessionManager.demo != nil { return }
+        #endif
         workoutManager.requestAuthorization()
     }
 
@@ -45,6 +48,7 @@ struct PushlogWatchApp: App {
     @WKApplicationDelegateAdaptor(WatchExtensionDelegate.self) private var extensionDelegate
     @StateObject private var sessionManager: WatchSessionManager
     @StateObject private var workoutManager: WatchWorkoutManager
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let runtime = WatchRuntime.shared
@@ -58,9 +62,27 @@ struct PushlogWatchApp: App {
                 .environmentObject(sessionManager)
                 .environmentObject(workoutManager)
                 .onAppear {
+                    #if DEBUG
+                    if let demo = WatchSessionManager.demo {
+                        sessionManager.showDemo(demo)
+                        return
+                    }
+                    #endif
                     // A normal manual launch must recover the phone's pending
                     // workout too, not only launches initiated by HealthKit.
                     WatchRuntime.shared.handleForegroundLaunch()
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    #if DEBUG
+                    if WatchSessionManager.demo != nil { return }
+                    #endif
+                    if phase == .active {
+                        sessionManager.requestSync()
+                    } else {
+                        // The wrist went down, and the app may not be running
+                        // by the time these would have been sent.
+                        sessionManager.keepAdding()
+                    }
                 }
         }
     }

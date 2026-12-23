@@ -1,307 +1,185 @@
-// Live workout metrics and controls on Apple Watch.
+//
+//  pushlog
+//  WatchLiveView.swift
+//
+//  Created by Ngonidzashe Mangudya on 2026/12/23.
+//  Copyright (c) 2026 Codecraft Solutions. All rights reserved.
+//  https://codecraftsolutions.co.za/
+//
 
 import SwiftUI
+import WatchKit
 
-private func formatElapsed(_ seconds: Double) -> String {
-    let total = Int(seconds)
-    let mm = total / 60
-    let ss = total % 60
-    return String(format: "%02d:%02d", mm, ss)
-}
-
-private func formatCalories(_ calories: Double) -> String {
-    guard calories > 0 else { return "--" }
-    return "\(Int(calories.rounded()))"
-}
-
+/// The set being counted on the phone.
+///
+/// The whole screen is one button, because it is pressed with a nose or a
+/// knuckle: a tap pauses, and holding it ends the set.
 struct WatchLiveView: View {
-    @EnvironmentObject private var session: WatchSessionManager
-    @EnvironmentObject private var workout: WatchWorkoutManager
+  @EnvironmentObject private var session: WatchSessionManager
+  @EnvironmentObject private var workout: WatchWorkoutManager
+  @Environment(\.isLuminanceReduced) private var isDimmed
 
-    private let ink = Color(hex: 0xF8F5F0)
-    private let secondary = Color(hex: 0x706D68)
-    private let accent = Color(hex: 0xD7FF1F)
-    private let danger = Color(hex: 0xFF4D45)
+  @State private var pressedAt: Date?
+  @State private var hold: CGFloat = 0
+  @State private var completion = PushlogWatchHoldCompletion()
+  @State private var timer: Task<Void, Never>?
 
-    private var bpmText: String {
-        let bpm = max(session.currentHeartRate, workout.heartRate)
-        return bpm > 0 ? "\(Int(bpm.rounded()))" : "--"
-    }
+  private let policy = PushlogWatchHoldPolicy()
 
-    private var statusText: String {
-        if session.isPaused || workout.isPaused {
-            return "PAUSED"
-        }
-        return session.trackingState.isEmpty ? "TRACKING" : session.trackingState
-    }
+  /// Drawn when the set has no number to aim for.
+  private static let openPlaces = 10
 
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(statusText)
-                    .font(.system(size: 8, weight: .semibold, design: .monospaced))
-                    .tracking(1.2)
-                    .foregroundStyle(session.isPaused || workout.isPaused ? danger : accent)
+  private var isPaused: Bool { session.isPaused || workout.isPaused }
+  private var isLit: Bool { !isPaused && !isDimmed }
 
-                Spacer()
+  private var pulse: Int {
+    Int(max(session.currentHeartRate, workout.heartRate).rounded())
+  }
 
-                Circle()
-                    .fill(accent)
-                    .frame(width: 5, height: 5)
+  private var places: Int {
+    max(session.liveTarget > 0 ? session.liveTarget : Self.openPlaces, session.liveReps)
+  }
 
-                Text("LIVE")
-                    .font(.system(size: 8, weight: .medium, design: .monospaced))
-                    .tracking(1.1)
-                    .foregroundStyle(secondary)
-            }
+  /// One for every rep, even if the phone is older than this and only sends
+  /// how many there are.
+  private var marks: [Int] {
+    let known = session.liveMarks.prefix(session.liveReps)
+    return known + Array(repeating: 1, count: session.liveReps - known.count)
+  }
 
-            Spacer(minLength: 8)
-
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text(formatElapsed(session.elapsed(at: context.date)))
-                    .font(.system(size: 42, weight: .black, design: .rounded))
-                    .foregroundStyle(ink)
-                    .minimumScaleFactor(0.68)
-                    .lineLimit(1)
-            }
-
-            Text("WORKOUT TIME")
-                .font(.system(size: 8, weight: .regular, design: .monospaced))
-                .tracking(1.4)
-                .foregroundStyle(secondary)
-                .padding(.top, 1)
-
-            Spacer(minLength: 8)
-
-            HStack(spacing: 10) {
-                MetricPill(
-                    value: formatCalories(workout.activeCalories),
-                    label: "CAL",
-                    accent: accent,
-                    ink: ink,
-                    secondary: secondary
-                )
-
-                MetricPill(
-                    value: bpmText,
-                    label: "BPM",
-                    accent: danger,
-                    ink: ink,
-                    secondary: secondary
-                )
-            }
-
-            Spacer(minLength: 8)
-
-            PauseEndControl(accent: accent, danger: danger, ink: ink, secondary: secondary)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 7)
-        .background(Color(hex: 0x0A0908))
-    }
-}
-
-private struct MetricPill: View {
-    let value: String
-    let label: String
-    let accent: Color
-    let ink: Color
-    let secondary: Color
-
-    var body: some View {
-        VStack(spacing: 1) {
-            Text(value)
-                .font(.system(size: 15, weight: .bold, design: .monospaced))
-                .foregroundStyle(value == "--" ? secondary : ink)
-                .lineLimit(1)
-
-            Text(label)
-                .font(.system(size: 7, weight: .semibold, design: .monospaced))
-                .tracking(1.0)
-                .foregroundStyle(accent)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 7)
-        .background(
-            Capsule()
-                .fill(Color.white.opacity(0.07))
-                .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
+  var body: some View {
+    WatchPage(fill: isLit ? WatchTheme.lime : nil) { scale in
+      reading(scale)
+    } content: { scale in
+      VStack(spacing: 0) {
+        WatchNumber(Text("\(session.liveReps)"), size: scale(168))
+          .foregroundStyle(numberColor)
+          .contentTransition(.numericText())
+          .padding(.horizontal, scale(12))
+          .padding(.top, scale(14))
+        Spacer(minLength: scale(4))
+        WatchRepMarks(
+          marks: marks,
+          places: places,
+          color: isLit ? WatchTheme.onLime : WatchTheme.lime,
+          toGo: isLit ? WatchTheme.hand : WatchTheme.slotMark,
+          tick: scale(3.5)
         )
+        .frame(height: scale(26))
+        .padding(.horizontal, scale(24))
+        Spacer(minLength: scale(4))
+        words(scale)
+          .padding(.bottom, scale(16))
+      }
+      .animation(.snappy(duration: 0.2), value: session.liveReps)
     }
-}
+    .contentShape(Rectangle())
+    .gesture(press)
+    .onDisappear(perform: letGo)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(WatchWords.reps(session.liveReps))
+    .accessibilityValue(isPaused ? "Paused" : "Counting")
+    .accessibilityAddTraits(.updatesFrequently)
+    .accessibilityAction(named: isPaused ? "Go on" : "Pause") {
+      session.togglePauseFromWatch()
+    }
+    .accessibilityAction(named: "End set") {
+      session.requestEndFromWatch()
+    }
+  }
 
-struct WatchEffortView: View {
-    @EnvironmentObject private var session: WatchSessionManager
+  private var numberColor: Color {
+    if isPaused { return WatchTheme.slotMark }
+    return isDimmed ? WatchTheme.lime : WatchTheme.onLime
+  }
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 5)
-    private let ink = Color(hex: 0xF8F5F0)
-    private let secondary = Color(hex: 0x706D68)
-    private let accent = Color(hex: 0xD7FF1F)
+  @ViewBuilder
+  private func reading(_ scale: WatchScale) -> some View {
+    if isPaused {
+      Text("Paused")
+    } else if pulse > 0 {
+      HStack(spacing: scale(5)) {
+        Image(systemName: "heart.fill")
+          .font(.system(size: scale(13)))
+          .foregroundStyle(WatchTheme.red)
+        Text("\(pulse)")
+      }
+    } else {
+      Text("Counting")
+    }
+  }
 
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                Text("SESSION EFFORT")
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                    .tracking(1.1)
-                    .foregroundStyle(secondary)
-
-                Text(session.effortScore.map { "\($0) / 10" } ?? "HOW HARD?")
-                    .font(.system(size: 26, weight: .black, design: .rounded))
-                    .foregroundStyle(ink)
-
-                LazyVGrid(columns: columns, spacing: 5) {
-                    ForEach(1...10, id: \.self) { score in
-                        Button {
-                            session.setEffort(score)
-                        } label: {
-                            Text("\(score)")
-                                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                .frame(maxWidth: .infinity, minHeight: 28)
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(session.effortScore == score ? Color.black : ink)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7)
-                                .fill(session.effortScore == score ? accent : Color.white.opacity(0.09))
-                        )
-                    }
-                }
-
-                Text("Finish saving on iPhone")
-                    .font(.system(size: 8, weight: .medium, design: .monospaced))
-                    .foregroundStyle(secondary)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 10)
+  /// Says what the screen does, and shows a hold getting there.
+  private func words(_ scale: WatchScale) -> some View {
+    let isHolding = hold > 0.12
+    let ink = isLit ? WatchTheme.onLime : WatchTheme.ink
+    return Text(
+      isHolding
+        ? "Keep holding to end"
+        : isPaused ? "Tap to go on, hold to end" : "Tap pauses, hold ends"
+    )
+    .font(WatchTheme.words(scale(14.5)))
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
+    .foregroundStyle(ink)
+    .padding(.horizontal, scale(12))
+    .frame(height: scale(24))
+    .background(alignment: .leading) {
+      if isHolding {
+        GeometryReader { room in
+          Capsule().fill(ink.opacity(0.14))
+          Capsule()
+            .fill(ink.opacity(0.24))
+            .frame(width: room.size.width * hold)
         }
-        .background(Color(hex: 0x0A0908))
-    }
-}
-
-private struct PauseEndControl: View {
-    @EnvironmentObject private var session: WatchSessionManager
-    @EnvironmentObject private var workout: WatchWorkoutManager
-
-    let accent: Color
-    let danger: Color
-    let ink: Color
-    let secondary: Color
-
-    @State private var holdProgress: CGFloat = 0
-    @State private var holdStartedAt: Date?
-    @State private var holdCompletion = PushlogWatchHoldCompletion()
-    @State private var holdTask: Task<Void, Never>?
-
-    private let holdPolicy = PushlogWatchHoldPolicy()
-
-    private var isPaused: Bool {
-        session.isPaused || workout.isPaused
-    }
-
-    private var title: String {
-        isPaused ? "RESUME" : "PAUSE"
-    }
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(Color.white.opacity(0.10))
-
-            Capsule()
-                .fill(danger)
-                .frame(maxWidth: .infinity)
-                .scaleEffect(x: holdProgress, y: 1, anchor: .leading)
-
-            HStack(spacing: 6) {
-                Text(title)
-                    .font(.system(size: 13, weight: .black, design: .monospaced))
-                    .tracking(1.1)
-                    .foregroundStyle(ink)
-
-                Text("HOLD END")
-                    .font(.system(size: 7, weight: .semibold, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundStyle(holdProgress > 0.15 ? ink.opacity(0.72) : secondary)
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .frame(height: 36)
         .clipShape(Capsule())
-        .contentShape(Capsule())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    beginHoldIfNeeded()
-                }
-                .onEnded { _ in
-                    finishPress()
-                }
-        )
-        .onDisappear {
-            cancelHold(animated: false)
-        }
+      }
     }
+    .padding(.horizontal, scale(12))
+  }
 
-    private func beginHoldIfNeeded() {
-        guard holdTask == nil else { return }
+  private var press: some Gesture {
+    DragGesture(minimumDistance: 0)
+      .onChanged { _ in startHolding() }
+      .onEnded { _ in release() }
+  }
 
-        holdStartedAt = Date()
-        holdCompletion.reset()
-
-        withAnimation(.linear(duration: PushlogWatchHoldPolicy.holdDuration)) {
-            holdProgress = 1
-        }
-
-        holdTask = Task {
-            try? await Task.sleep(
-                for: .seconds(PushlogWatchHoldPolicy.holdDuration)
-            )
-            guard !Task.isCancelled else { return }
-            await MainActor.run {
-                completeHoldIfNeeded()
-            }
-        }
+  private func startHolding() {
+    guard timer == nil else { return }
+    pressedAt = Date()
+    completion.reset()
+    withAnimation(.linear(duration: PushlogWatchHoldPolicy.holdDuration)) {
+      hold = 1
     }
-
-    private func finishPress() {
-        let elapsed = holdStartedAt.map { Date().timeIntervalSince($0) } ?? 0
-
-        if !holdCompletion.didComplete {
-            switch holdPolicy.action(for: elapsed) {
-            case .togglePause:
-                session.togglePauseFromWatch()
-            case .end:
-                completeHoldIfNeeded()
-            case .none:
-                break
-            }
-        }
-
-        cancelHold(animated: true)
+    timer = Task { @MainActor in
+      try? await Task.sleep(for: .seconds(PushlogWatchHoldPolicy.holdDuration))
+      guard !Task.isCancelled else { return }
+      end()
     }
+  }
 
-    private func completeHoldIfNeeded() {
-        guard holdCompletion.completeIfNeeded() else { return }
-        session.requestEndFromWatch()
+  private func release() {
+    let held = pressedAt.map { Date().timeIntervalSince($0) } ?? 0
+    if !completion.didComplete {
+      switch policy.action(for: held) {
+      case .togglePause: session.togglePauseFromWatch()
+      case .end: end()
+      case .none: break
+      }
     }
+    letGo()
+  }
 
-    private func cancelHold(animated: Bool) {
-        holdTask?.cancel()
-        holdTask = nil
-        holdStartedAt = nil
+  private func end() {
+    guard completion.completeIfNeeded() else { return }
+    WKInterfaceDevice.current().play(.stop)
+    session.requestEndFromWatch()
+  }
 
-        let reset = {
-            holdProgress = 0
-            holdCompletion.reset()
-        }
-
-        if animated {
-            withAnimation(.easeOut(duration: 0.18)) {
-                reset()
-            }
-        } else {
-            reset()
-        }
-    }
+  private func letGo() {
+    timer?.cancel()
+    timer = nil
+    pressedAt = nil
+    withAnimation(.easeOut(duration: 0.18)) { hold = 0 }
+  }
 }
