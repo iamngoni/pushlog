@@ -8,108 +8,48 @@
 
 part of 'workout_bloc.dart';
 
-abstract class WorkoutEvent extends Equatable {
-  const WorkoutEvent();
-}
+@freezed
+sealed class WorkoutEvent with _$WorkoutEvent {
+  const factory WorkoutEvent.load() = LoadWorkoutDataEvent;
 
-class LoadWorkoutDataEvent extends WorkoutEvent {
-  const LoadWorkoutDataEvent();
+  const factory WorkoutEvent.addManualReps(int reps) = AddManualRepsEvent;
 
-  @override
-  List<Object?> get props => [];
-}
+  const factory WorkoutEvent.undoLastEntry() = UndoLastEntryEvent;
 
-class AddManualRepsEvent extends WorkoutEvent {
-  const AddManualRepsEvent(this.reps);
+  const factory WorkoutEvent.saveLiveSession({
+    required int reps,
+    required Duration duration,
+    String? sessionId,
+    Duration? avgRepDuration,
+    @Default(0) int manualAdjustments,
+    int? effortScore,
+    double? latestHeartRate,
+    double? activeCalories,
 
-  final int reps;
+    /// How deep each rep went, in the order they were done.
+    @Default([]) List<RepMark> repMarks,
+  }) = SaveLiveSessionEvent;
 
-  @override
-  List<Object?> get props => [reps];
-}
+  /// Sets logged away from this phone, such as with a button on the watch.
+  const factory WorkoutEvent.bringInSessions(List<WorkoutSession> sessions) =
+      BringInSessionsEvent;
 
-class UndoLastEntryEvent extends WorkoutEvent {
-  const UndoLastEntryEvent();
+  const factory WorkoutEvent.deleteSession(String sessionId) =
+      DeleteSessionEvent;
 
-  @override
-  List<Object?> get props => [];
-}
+  const factory WorkoutEvent.updateSessionReps({
+    required String sessionId,
+    required int reps,
+  }) = UpdateSessionRepsEvent;
 
-class SaveLiveSessionEvent extends WorkoutEvent {
-  const SaveLiveSessionEvent({
-    required this.reps,
-    required this.duration,
-    this.sessionId,
-    this.avgRepDuration,
-    this.manualAdjustments = 0,
-    this.effortScore,
-    this.latestHeartRate,
-    this.activeCalories,
-  });
+  /// The phone's health app has taken a set as a workout.
+  const factory WorkoutEvent.markSessionInHealth(String sessionId) =
+      MarkSessionInHealthEvent;
 
-  final int reps;
-  final Duration duration;
-  final String? sessionId;
-  final Duration? avgRepDuration;
-  final int manualAdjustments;
-  final int? effortScore;
-  final double? latestHeartRate;
-  final double? activeCalories;
+  const factory WorkoutEvent.updatePreferences(WorkoutPreferences preferences) =
+      UpdatePreferencesEvent;
 
-  @override
-  List<Object?> get props => [
-    reps,
-    duration,
-    sessionId,
-    avgRepDuration,
-    manualAdjustments,
-    effortScore,
-    latestHeartRate,
-    activeCalories,
-  ];
-}
+  const factory WorkoutEvent.sync() = SyncWorkoutDataEvent;
 
-class DeleteSessionEvent extends WorkoutEvent {
-  const DeleteSessionEvent(this.sessionId);
-
-  final String sessionId;
-
-  @override
-  List<Object?> get props => [sessionId];
-}
-
-class UpdateSessionRepsEvent extends WorkoutEvent {
-  const UpdateSessionRepsEvent({
-    required this.sessionId,
-    required this.reps,
-  });
-
-  final String sessionId;
-  final int reps;
-
-  @override
-  List<Object?> get props => [sessionId, reps];
-}
-
-class UpdatePreferencesEvent extends WorkoutEvent {
-  const UpdatePreferencesEvent(this.preferences);
-
-  final WorkoutPreferences preferences;
-
-  @override
-  List<Object?> get props => [preferences];
-}
-
-class SyncWorkoutDataEvent extends WorkoutEvent {
-  const SyncWorkoutDataEvent();
-
-  @override
-  List<Object?> get props => [];
-}
-
-class ResetWorkoutDataEvent extends WorkoutEvent {
-  const ResetWorkoutDataEvent();
-
-  @override
-  List<Object?> get props => [];
+  const factory WorkoutEvent.reset() = ResetWorkoutDataEvent;
 }

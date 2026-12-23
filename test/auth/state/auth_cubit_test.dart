@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +12,7 @@ import 'package:pushlog/auth/services/profile_service.dart';
 import 'package:pushlog/auth/state/auth_cubit.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
 import 'package:pushlog/core/services/reminder_service.dart';
+import 'package:pushlog/platform/watch/watch_service.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -16,12 +20,15 @@ class _MockProfileService extends Mock implements ProfileService {}
 
 class _MockReminderService extends Mock implements ReminderService {}
 
+class _MockWatchService extends Mock implements WatchService {}
+
 class _MockUser extends Mock implements User {}
 
 void main() {
   late AuthService authService;
   late ProfileService profileService;
   late ReminderService reminderService;
+  late WatchService watchService;
   late User user;
 
   setUpAll(() {
@@ -32,6 +39,7 @@ void main() {
     authService = _MockAuthService();
     profileService = _MockProfileService();
     reminderService = _MockReminderService();
+    watchService = _MockWatchService();
     user = _MockUser();
 
     when(() => authService.initialize()).thenAnswer((_) async {});
@@ -44,6 +52,10 @@ void main() {
     when(() => user.displayName).thenReturn('Push Tester');
     when(() => user.photoURL).thenReturn(null);
     when(() => reminderService.cancelAllManaged()).thenAnswer((_) async {});
+    when(watchService.forget).thenAnswer((_) async {});
+    when(profileService.forget).thenAnswer((_) async {});
+    when(() => profileService.remembered(any())).thenReturn(null);
+    when(authService.confirmIdentity).thenAnswer((_) async {});
   });
 
   blocTest<AuthCubit, AuthState>(
@@ -63,18 +75,256 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        watchService: watchService,
       );
     },
     wait: const Duration(milliseconds: 10),
     act: (cubit) => cubit.deleteAccount(),
     verify: (_) {
       verifyInOrder([
+        () => authService.confirmIdentity(),
         () => profileService.deleteAccountData(uid: 'uid-123'),
         () => authService.deleteCurrentUser(),
         () => reminderService.cancelAllManaged(),
+        () => profileService.forget(),
+        () => watchService.forget(),
       ]);
     },
   );
+
+  blocTest<AuthCubit, AuthState>(
+    'deletes nothing when they back out of signing in again',
+    build: () {
+      when(() => profileService.ensureProfileShell(any())).thenAnswer(
+        (_) async {},
+      );
+      when(() => profileService.watchProfile('uid-123')).thenAnswer(
+        (_) => const Stream<UserProfile>.empty(),
+      );
+      when(authService.confirmIdentity).thenThrow(
+        const GoogleSignInException(code: GoogleSignInExceptionCode.canceled),
+      );
+      return AuthCubit(
+        authService: authService,
+        profileService: profileService,
+        reminderService: reminderService,
+        watchService: watchService,
+      );
+    },
+    wait: const Duration(milliseconds: 10),
+    act: (cubit) => expectLater(
+      cubit.deleteAccount(),
+      throwsA(isA<GoogleSignInException>()),
+    ),
+    verify: (_) {
+      verifyNever(() => profileService.deleteAccountData(uid: 'uid-123'));
+      verifyNever(() => authService.deleteCurrentUser());
+      verifyNever(() => watchService.forget());
+    },
+  );
+
+  blocTest<AuthCubit, AuthState>(
+    'signing out takes their day off the watch',
+    build: () {
+      when(() => profileService.ensureProfileShell(any())).thenAnswer(
+        (_) async {},
+      );
+      when(() => profileService.watchProfile('uid-123')).thenAnswer(
+        (_) => const Stream<UserProfile>.empty(),
+      );
+      when(authService.signOut).thenAnswer((_) async {});
+      return AuthCubit(
+        authService: authService,
+        profileService: profileService,
+        reminderService: reminderService,
+        watchService: watchService,
+      );
+    },
+    wait: const Duration(milliseconds: 10),
+    act: (cubit) => cubit.signOut(),
+    verify: (_) => verifyInOrder([
+      () => authService.signOut(),
+      () => reminderService.cancelAllManaged(),
+      () => profileService.forget(),
+      () => watchService.forget(),
+    ]),
+  );
+
+  group('someone who has been here before', () {
+    const known = UserProfile(uid: 'uid-123', username: 'pushtester');
+
+    setUp(() {
+      when(() => profileService.remembered('uid-123')).thenReturn(known);
+      when(
+        () => profileService.watchProfile('uid-123'),
+      ).thenAnswer((_) => Stream.value(known));
+    });
+
+    AuthCubit build() => AuthCubit(
+      authService: authService,
+      profileService: profileService,
+      reminderService: reminderService,
+      watchService: watchService,
+    );
+
+    void failWith(Object error) => when(
+      () => profileService.ensureProfileShell(any()),
+    ).thenAnswer((_) => Future.error(error));
+
+    blocTest<AuthCubit, AuthState>(
+      'gets in without a connection',
+      build: () {
+        failWith(const SocketException('No signal'));
+        return build();
+      },
+      wait: const Duration(milliseconds: 10),
+      expect: () => const [AuthAuthenticated(known)],
+    );
+
+    blocTest<AuthCubit, AuthState>(
+      'gets in while the server is having trouble',
+      build: () {
+        failWith(
+          const PushlogApiException(
+            statusCode: 503,
+            code: 'unavailable',
+            message: 'Service unavailable.',
+          ),
+        );
+        return build();
+      },
+      wait: const Duration(milliseconds: 10),
+      expect: () => const [AuthAuthenticated(known)],
+    );
+
+    blocTest<AuthCubit, AuthState>(
+      'is stopped when the server turns them away',
+      build: () {
+        failWith(
+          const PushlogApiException(
+            statusCode: 401,
+            code: 'authentication_required',
+            message: 'Your session expired.',
+          ),
+        );
+        return build();
+      },
+      wait: const Duration(milliseconds: 10),
+      expect: () => const [
+        AuthAuthenticated(known),
+        AuthBlocked(message: 'Session expired. Sign in again.'),
+      ],
+    );
+
+    blocTest<AuthCubit, AuthState>(
+      'is asked for a name if the server has since lost it',
+      build: () {
+        when(() => profileService.watchProfile('uid-123')).thenAnswer(
+          (_) => Stream.fromIterable(const [
+            known,
+            UserProfile(uid: 'uid-123'),
+          ]),
+        );
+        when(
+          () => profileService.ensureProfileShell(any()),
+        ).thenAnswer((_) async {});
+        return build();
+      },
+      wait: const Duration(milliseconds: 10),
+      expect: () => [
+        const AuthAuthenticated(known),
+        isA<AuthNeedsUsername>(),
+      ],
+    );
+  });
+
+  test(
+    'a slow answer about the last person is not given to the next',
+    () async {
+      final next = _MockUser();
+      when(() => next.uid).thenReturn('uid-456');
+      when(() => next.email).thenReturn('next@test.com');
+      final changes = StreamController<User?>();
+      addTearDown(changes.close);
+      when(() => authService.authStateChanges()).thenAnswer(
+        (_) => changes.stream,
+      );
+      final slow = Completer<void>();
+      when(
+        () => profileService.ensureProfileShell(user),
+      ).thenAnswer((_) => slow.future);
+      when(
+        () => profileService.ensureProfileShell(next),
+      ).thenAnswer((_) async {});
+      when(() => profileService.watchProfile('uid-456')).thenAnswer(
+        (_) =>
+            Stream.value(const UserProfile(uid: 'uid-456', username: 'next')),
+      );
+      final cubit = AuthCubit(
+        authService: authService,
+        profileService: profileService,
+        reminderService: reminderService,
+        watchService: watchService,
+      );
+      addTearDown(cubit.close);
+      await pumpEventQueue();
+
+      when(() => authService.currentUser).thenReturn(next);
+      changes.add(next);
+      await pumpEventQueue();
+      slow.complete();
+      await pumpEventQueue();
+
+      expect(
+        cubit.state,
+        const AuthAuthenticated(UserProfile(uid: 'uid-456', username: 'next')),
+      );
+      verifyNever(() => profileService.watchProfile('uid-123'));
+    },
+  );
+
+  group('changing a username', () {
+    late AuthCubit cubit;
+
+    setUp(() async {
+      when(() => profileService.ensureProfileShell(any())).thenAnswer(
+        (_) async {},
+      );
+      when(() => profileService.watchProfile('uid-123')).thenAnswer(
+        (_) => Stream.value(
+          const UserProfile(uid: 'uid-123', username: 'pushtester'),
+        ),
+      );
+      cubit = AuthCubit(
+        authService: authService,
+        profileService: profileService,
+        reminderService: reminderService,
+        watchService: watchService,
+      );
+      await pumpEventQueue();
+      expect(cubit.state, isA<AuthAuthenticated>());
+    });
+
+    tearDown(() => cubit.close());
+
+    void answer(UsernameClaimResult result) => when(
+      () => profileService.claimUsername(
+        user: user,
+        username: any(named: 'username'),
+      ),
+    ).thenAnswer((_) async => result);
+
+    test('says what stood in the way', () async {
+      answer(const UsernameClaimResult.failure('That one is taken.'));
+      expect(await cubit.changeUsername('maya'), 'That one is taken.');
+      expect(cubit.state, isA<AuthAuthenticated>());
+    });
+
+    test('says nothing once the name is theirs', () async {
+      answer(const UsernameClaimResult.success());
+      expect(await cubit.changeUsername('alexmoves'), isNull);
+    });
+  });
 
   blocTest<AuthCubit, AuthState>(
     'emits blocked state when the Worker rejects profile setup',
@@ -90,6 +340,7 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        watchService: watchService,
       );
     },
     wait: const Duration(milliseconds: 10),
@@ -108,7 +359,7 @@ void main() {
         (_) async {},
       );
       when(() => profileService.watchProfile(any())).thenAnswer(
-        (_) => Stream<UserProfile?>.error(
+        (_) => Stream<UserProfile>.error(
           const PushlogApiException(
             statusCode: 503,
             code: 'unavailable',
@@ -120,6 +371,7 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        watchService: watchService,
       );
     },
     wait: const Duration(milliseconds: 10),
@@ -146,6 +398,7 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        watchService: watchService,
       );
     },
     wait: const Duration(milliseconds: 10),

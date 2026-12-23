@@ -6,6 +6,7 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let healthStore = HKHealthStore()
   private let watchSessionManager = PushlogWatchSessionManager()
+  private let phoneChannel = PushlogPhoneChannel()
 
   override func application(
     _ application: UIApplication,
@@ -42,6 +43,7 @@ import UIKit
     let messenger = engineBridge.applicationRegistrar.messenger()
     registerHealthChannel(messenger)
     registerWatchChannels(messenger)
+    phoneChannel.register(with: messenger)
   }
 
   private func registerHealthChannel(_ messenger: FlutterBinaryMessenger) {

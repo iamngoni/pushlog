@@ -9,6 +9,7 @@ import 'package:pushlog/auth/services/auth_service.dart';
 import 'package:pushlog/auth/services/profile_service.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
 import 'package:pushlog/core/services/reminder_service.dart';
+import 'package:pushlog/platform/watch/watch_service.dart';
 
 part 'auth_state.dart';
 
@@ -17,9 +18,11 @@ class AuthCubit extends Cubit<AuthState> {
     required AuthService authService,
     required ProfileService profileService,
     required ReminderService reminderService,
+    required WatchService watchService,
   }) : _authService = authService,
        _profileService = profileService,
        _reminderService = reminderService,
+       _watchService = watchService,
        super(const AuthLoading()) {
     unawaited(_initialize());
   }
@@ -27,9 +30,14 @@ class AuthCubit extends Cubit<AuthState> {
   final AuthService _authService;
   final ProfileService _profileService;
   final ReminderService _reminderService;
+  final WatchService _watchService;
 
   StreamSubscription<User?>? _authSubscription;
-  StreamSubscription<UserProfile?>? _profileSubscription;
+  StreamSubscription<UserProfile>? _profileSubscription;
+
+  /// Counts sign-ins and sign-outs, so a slow answer about the last one does
+  /// not arrive in the middle of the next.
+  int _turn = 0;
 
   Future<void> _initialize() async {
     try {
@@ -61,7 +69,7 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> signOut() async {
     emit(const AuthLoading());
     await _authService.signOut();
-    await _reminderService.cancelAllManaged();
+    await _forgetThemOnThisPhone();
   }
 
   Future<void> deleteAccount() async {
@@ -73,9 +81,19 @@ class AuthCubit extends Cubit<AuthState> {
       );
     }
 
+    // Anything that can say no goes before anything that cannot be undone.
+    await _authService.confirmIdentity();
     await _profileService.deleteAccountData(uid: user.uid);
     await _authService.deleteCurrentUser();
+    await _forgetThemOnThisPhone();
+  }
+
+  /// Only when they chose to leave. Being signed out for any other reason
+  /// must not lose reps still on their way from the watch.
+  Future<void> _forgetThemOnThisPhone() async {
     await _reminderService.cancelAllManaged();
+    await _profileService.forget();
+    await _watchService.forget();
   }
 
   Future<void> retryBootstrap() async {
@@ -111,6 +129,20 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  /// Gives someone who is signed in a different username. Answers with what
+  /// stood in the way, or null once the name is theirs.
+  Future<String?> changeUsername(String username) async {
+    final user = _authService.currentUser;
+    if (user == null || state is! AuthAuthenticated) {
+      return 'Session expired. Sign in again.';
+    }
+    final result = await _profileService.claimUsername(
+      user: user,
+      username: username,
+    );
+    return result.success ? null : result.message;
+  }
+
   Future<void> _signIn(
     Future<UserCredential?> Function() action,
   ) async {
@@ -129,6 +161,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> _handleAuthChanged(User? user) async {
+    final turn = ++_turn;
     await _profileSubscription?.cancel();
     _profileSubscription = null;
 
@@ -138,41 +171,50 @@ class AuthCubit extends Cubit<AuthState> {
       return;
     }
 
-    emit(const AuthLoading());
+    // Someone who has been here before goes straight in. Their training is
+    // on this phone, and there may be no signal where they do it.
+    final remembered = _profileService.remembered(user.uid);
+    final isKnown = remembered != null && !remembered.needsUsername;
+    if (!isKnown) emit(const AuthLoading());
     try {
-      await _profileService.ensureProfileShell(user);
+      if (!isKnown) await _profileService.ensureProfileShell(user);
+      if (isClosed || turn != _turn) return;
       _profileSubscription = _profileService
           .watchProfile(user.uid)
-          .listen(
-            (profile) {
-              final currentUser = _authService.currentUser;
-              if (currentUser == null) {
-                emit(const AuthSignedOut());
-                return;
-              }
-
-              if (profile == null || profile.needsUsername) {
-                emit(
-                  AuthNeedsUsername(
-                    uid: currentUser.uid,
-                    email: currentUser.email,
-                    displayName:
-                        profile?.displayName ?? currentUser.displayName,
-                    photoUrl: profile?.photoUrl ?? currentUser.photoURL,
-                  ),
-                );
-                return;
-              }
-
-              emit(AuthAuthenticated(profile));
-            },
-            onError: (Object error, StackTrace _) {
-              emit(AuthBlocked(message: _messageForError(error)));
-            },
-          );
+          .listen(_onProfile, onError: _onProfileFailed);
+      if (isKnown) await _profileService.ensureProfileShell(user);
     } on Object catch (error) {
-      emit(AuthBlocked(message: _messageForError(error)));
+      if (turn == _turn) _onProfileFailed(error);
     }
+  }
+
+  void _onProfile(UserProfile profile) {
+    final user = _authService.currentUser;
+    if (user == null) {
+      emit(const AuthSignedOut());
+    } else if (profile.needsUsername) {
+      emit(
+        AuthNeedsUsername(
+          uid: user.uid,
+          email: user.email,
+          displayName: profile.displayName ?? user.displayName,
+          photoUrl: profile.photoUrl ?? user.photoURL,
+        ),
+      );
+    } else {
+      emit(AuthAuthenticated(profile));
+    }
+  }
+
+  /// Not reaching the server is no reason to shut anyone out of what is on
+  /// their own phone. Being turned away by it is.
+  void _onProfileFailed(Object error, [StackTrace? _]) {
+    if (isClosed) return;
+    final isRefused =
+        error is PushlogApiException &&
+        (error.statusCode == 401 || error.statusCode == 403);
+    if (state is AuthAuthenticated && !isRefused) return;
+    emit(AuthBlocked(message: _messageForError(error)));
   }
 
   String _messageForError(Object error) {

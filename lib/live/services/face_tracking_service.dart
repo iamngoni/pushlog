@@ -10,120 +10,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:pushlog/live/models/face_rep_counter.dart';
-
-enum FaceTrackingPhase {
-  /// Nothing running.
-  idle,
-
-  /// Opening the camera.
-  starting,
-
-  /// No usable front camera on this device.
-  unavailable,
-
-  /// The user declined camera access.
-  permissionDenied,
-
-  /// Running, but no face over the phone yet.
-  searching,
-
-  /// A face is in frame; measuring the top of the rep.
-  calibrating,
-
-  /// Range locked. Waiting for the user to start the session.
-  ready,
-
-  /// Session live, reps counting.
-  counting,
-
-  /// Held by the user.
-  paused,
-}
-
-@immutable
-class FaceTrackingSnapshot {
-  const FaceTrackingSnapshot({
-    this.phase = FaceTrackingPhase.idle,
-    this.reps = 0,
-    this.manualAdjustments = 0,
-    this.issue = FaceRepIssue.none,
-    this.sizeRatio,
-    this.lastDepthRatio,
-  });
-
-  final FaceTrackingPhase phase;
-  final int reps;
-  final int manualAdjustments;
-  final FaceRepIssue issue;
-
-  /// How close the face is right now, as a multiple of its calibrated size
-  /// at the top of a rep. Null before calibration.
-  final double? sizeRatio;
-
-  /// Depth of the most recently completed rep, 0 to 1.
-  final double? lastDepthRatio;
-
-  bool get isRunning =>
-      phase == FaceTrackingPhase.searching ||
-      phase == FaceTrackingPhase.calibrating ||
-      phase == FaceTrackingPhase.ready ||
-      phase == FaceTrackingPhase.counting ||
-      phase == FaceTrackingPhase.paused;
-
-  bool get isPaused => phase == FaceTrackingPhase.paused;
-
-  bool get isUsable =>
-      phase != FaceTrackingPhase.unavailable &&
-      phase != FaceTrackingPhase.permissionDenied;
-
-  /// Whether the range is set, so a session can start counting.
-  bool get isReadyToCount =>
-      phase == FaceTrackingPhase.ready ||
-      phase == FaceTrackingPhase.counting ||
-      phase == FaceTrackingPhase.paused;
-
-  /// One short line telling the user what to do next.
-  String get guidance => switch (phase) {
-    FaceTrackingPhase.idle => 'Ready when you are',
-    FaceTrackingPhase.starting => 'Opening the camera…',
-    FaceTrackingPhase.unavailable => 'No front camera available on this device',
-    FaceTrackingPhase.permissionDenied =>
-      'Allow camera access to count automatically',
-    FaceTrackingPhase.paused => 'Paused',
-    FaceTrackingPhase.searching =>
-      'Lay your phone on the floor, screen up, under your face',
-    FaceTrackingPhase.calibrating => switch (issue) {
-      FaceRepIssue.tooClose => 'Straighten your arms and hold at the top',
-      _ => 'Hold at the top while we set your range',
-    },
-    FaceTrackingPhase.ready => 'Range set — start when you are ready',
-    FaceTrackingPhase.counting => switch (issue) {
-      FaceRepIssue.notVisible => 'Keep your face over the phone',
-      FaceRepIssue.tooShallow => 'Go a little deeper',
-      _ => 'Counting',
-    },
-  };
-
-  FaceTrackingSnapshot copyWith({
-    FaceTrackingPhase? phase,
-    int? reps,
-    int? manualAdjustments,
-    FaceRepIssue? issue,
-    double? sizeRatio,
-    double? lastDepthRatio,
-  }) => FaceTrackingSnapshot(
-    phase: phase ?? this.phase,
-    reps: reps ?? this.reps,
-    manualAdjustments: manualAdjustments ?? this.manualAdjustments,
-    issue: issue ?? this.issue,
-    sizeRatio: sizeRatio ?? this.sizeRatio,
-    lastDepthRatio: lastDepthRatio ?? this.lastDepthRatio,
-  );
-}
+import 'package:pushlog/live/models/face_tracking_snapshot.dart';
+import 'package:pushlog/workout/models/data/rep_mark.dart';
 
 /// Counts push-ups from the front camera while the phone lies screen-up on
 /// the floor.
@@ -137,10 +28,23 @@ class FaceTrackingSnapshot {
 ///
 /// Frames never leave the device.
 class FaceTrackingService {
-  FaceTrackingService({FaceRepCounter? counter})
-    : _counter = counter ?? FaceRepCounter();
+  FaceTrackingService({
+    FaceRepCounter? counter,
+    Future<List<CameraDescription>> Function() cameras = availableCameras,
+    CameraController Function(CameraDescription) openCamera = controllerFor,
+    FaceDetector Function() openDetector = newDetector,
+    DateTime Function() clock = DateTime.now,
+  }) : _counter = counter ?? FaceRepCounter(),
+       _cameras = cameras,
+       _openCamera = openCamera,
+       _openDetector = openDetector,
+       _now = clock;
 
   final FaceRepCounter _counter;
+  final Future<List<CameraDescription>> Function() _cameras;
+  final CameraController Function(CameraDescription) _openCamera;
+  final FaceDetector Function() _openDetector;
+  final DateTime Function() _now;
   final _controllerStream = StreamController<FaceTrackingSnapshot>.broadcast();
 
   FaceDetector? _detector;
@@ -161,6 +65,23 @@ class FaceTrackingService {
   /// The live controller, for rendering a preview. Null until [start].
   CameraController? get cameraController => _camera;
 
+  static CameraController controllerFor(CameraDescription camera) =>
+      CameraController(
+        camera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+        imageFormatGroup: Platform.isAndroid
+            ? ImageFormatGroup.nv21
+            : ImageFormatGroup.bgra8888,
+      );
+
+  /// The defaults are exactly what is wanted: fast mode, and no landmarks,
+  /// contours, expressions or cross-frame identities. Only the width of the
+  /// box matters here, and each of those extras costs frame rate that rep
+  /// timing depends on.
+  static FaceDetector newDetector() =>
+      FaceDetector(options: FaceDetectorOptions());
+
   /// Opens the front camera and begins looking for a face.
   Future<FaceTrackingSnapshot> start() async {
     if (_camera != null) return _snapshot;
@@ -168,7 +89,7 @@ class FaceTrackingService {
 
     final List<CameraDescription> cameras;
     try {
-      cameras = await availableCameras();
+      cameras = await _cameras();
     } on CameraException {
       return _emit(_snapshot.copyWith(phase: FaceTrackingPhase.unavailable));
     }
@@ -184,14 +105,7 @@ class FaceTrackingService {
     );
     _description = description;
 
-    final camera = CameraController(
-      description,
-      ResolutionPreset.medium,
-      enableAudio: false,
-      imageFormatGroup: Platform.isAndroid
-          ? ImageFormatGroup.nv21
-          : ImageFormatGroup.bgra8888,
-    );
+    final camera = _openCamera(description);
 
     try {
       await camera.initialize();
@@ -216,11 +130,7 @@ class FaceTrackingService {
     }
 
     _camera = camera;
-    // The defaults are exactly what is wanted: fast mode, and no landmarks,
-    // contours, expressions or cross-frame identities. Only the width of the
-    // box matters here, and each of those extras costs frame rate that rep
-    // timing depends on.
-    _detector = FaceDetector(options: FaceDetectorOptions());
+    _detector = _openDetector();
     _counter.reset();
     _isCounting = false;
 
@@ -228,8 +138,7 @@ class FaceTrackingService {
     return _emit(
       _snapshot.copyWith(
         phase: FaceTrackingPhase.searching,
-        reps: 0,
-        manualAdjustments: 0,
+        marks: const [],
       ),
     );
   }
@@ -243,8 +152,7 @@ class FaceTrackingService {
     return _emit(
       _snapshot.copyWith(
         phase: FaceTrackingPhase.counting,
-        reps: 0,
-        manualAdjustments: 0,
+        marks: const [],
       ),
     );
   }
@@ -285,10 +193,19 @@ class FaceTrackingService {
     _counter.addManual(count);
     return _emit(
       _snapshot.copyWith(
-        reps: _counter.reps,
-        manualAdjustments: _snapshot.manualAdjustments + 1,
+        marks: [
+          ..._snapshot.marks,
+          for (var rep = 0; rep < count; rep++) RepMark.byHand,
+        ],
       ),
     );
+  }
+
+  /// Takes back a rep that turned out to be the phone being picked up.
+  void dropLastRep() {
+    final marks = _snapshot.marks;
+    if (marks.isEmpty) return;
+    _emit(_snapshot.copyWith(marks: marks.sublist(0, marks.length - 1)));
   }
 
   /// Stops the camera and returns the final count.
@@ -328,9 +245,12 @@ class FaceTrackingService {
       if (input == null) return;
 
       final faces = await detector.processImage(input);
+      // Paused or stopped while this frame was being read. Carrying on with
+      // it would undo that.
+      if (_snapshot.isPaused || !identical(detector, _detector)) return;
       final face = _nearestFace(faces);
       final tick = _counter.update(
-        timestamp: DateTime.now(),
+        timestamp: _now(),
         faceWidth: face?.boundingBox.width,
         frameWidth: image.width.toDouble(),
       );
@@ -338,10 +258,19 @@ class FaceTrackingService {
       _emit(
         _snapshot.copyWith(
           phase: _phaseFor(tick),
-          reps: tick.reps,
+          marks: tick.countedRep
+              ? [
+                  ..._snapshot.marks,
+                  RepMark.measured(
+                    depth: tick.depth ?? RepMark.shallowest,
+                    time: tick.repTime,
+                  ),
+                ]
+              : _snapshot.marks,
           issue: tick.issue,
-          sizeRatio: tick.sizeRatio ?? _snapshot.sizeRatio,
-          lastDepthRatio: tick.depthRatio ?? _snapshot.lastDepthRatio,
+          closeness: tick.sizeRatio ?? _snapshot.closeness,
+          isDown: tick.phase == FaceRepPhase.down,
+          isMissedRep: tick.missedRep,
         ),
       );
     } on PlatformException {

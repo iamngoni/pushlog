@@ -48,8 +48,10 @@ class FaceRepTick {
     required this.issue,
     required this.countedRep,
     required this.isCalibrated,
+    this.missedRep = false,
     this.sizeRatio,
-    this.depthRatio,
+    this.depth,
+    this.repTime,
   });
 
   final int reps;
@@ -59,6 +61,10 @@ class FaceRepTick {
   /// True only on the frame that completed a repetition.
   final bool countedRep;
 
+  /// True only on the frame that came back to the top after a rep too
+  /// shallow to count.
+  final bool missedRep;
+
   /// Whether a baseline has been locked in. Until it has, nothing counts.
   final bool isCalibrated;
 
@@ -66,9 +72,12 @@ class FaceRepTick {
   /// rep; larger means closer to the phone. Null before calibration.
   final double? sizeRatio;
 
-  /// How deep the last completed rep went, 0 to 1. Null until a rep
-  /// completes.
-  final double? depthRatio;
+  /// How deep the rep that just counted went, as a percentage of a full
+  /// push-up. Null on every other frame.
+  final int? depth;
+
+  /// How long that rep took, from leaving the top to being back there.
+  final Duration? repTime;
 }
 
 /// Counts push-ups from the apparent size of the user's face.
@@ -110,8 +119,9 @@ class FaceRepCounter {
   /// naive rep counters.
   final double upRatio;
 
-  /// Size ratio treated as a full-depth rep. Scores depth only, never
-  /// decides whether a rep counted.
+  /// Size ratio treated as a full-depth rep: the face twice as large as at
+  /// the top, so half as far away. Scores depth only, never decides whether
+  /// a rep counted.
   final double fullDepthRatio;
 
   /// Rejects a second rep arriving impossibly soon after the last. Real
@@ -136,6 +146,12 @@ class FaceRepCounter {
   FaceRepPhase _phase = FaceRepPhase.calibrating;
   DateTime? _lastRepAt;
   double? _largestRatioThisRep;
+
+  /// The last frame seen at the top, which is where the next rep starts.
+  DateTime? _leftTopAt;
+
+  /// Deepest point of a dip that has not become a rep.
+  double _dip = 1;
 
   int get reps => _reps;
 
@@ -177,29 +193,44 @@ class FaceRepCounter {
         // Only ever enter the cycle at the top, however the baseline was
         // arrived at. Entering it low would count the first push back up as
         // a full rep the user never did.
-        if (ratio <= upRatio) _phase = FaceRepPhase.up;
+        if (ratio <= upRatio) {
+          _phase = FaceRepPhase.up;
+          _leftTopAt = timestamp;
+        }
 
       case FaceRepPhase.up:
         if (ratio >= downRatio) {
           _phase = FaceRepPhase.down;
           _largestRatioThisRep = ratio;
+          _dip = 1;
         } else if (ratio >= _shallowRatio) {
+          _dip = math.max(_dip, ratio);
           return _tick(issue: FaceRepIssue.tooShallow, sizeRatio: ratio);
+        } else if (ratio <= upRatio) {
+          final wasAttempt = _dip > 1;
+          _dip = 1;
+          _leftTopAt = timestamp;
+          if (wasAttempt) return _tick(missedRep: true, sizeRatio: ratio);
         }
 
       case FaceRepPhase.down:
         _largestRatioThisRep = math.max(_largestRatioThisRep ?? ratio, ratio);
         if (ratio <= upRatio) {
           _phase = FaceRepPhase.up;
-          final deepest = _largestRatioThisRep;
+          final deepest = _largestRatioThisRep ?? downRatio;
+          final leftTopAt = _leftTopAt;
           _largestRatioThisRep = null;
+          _leftTopAt = timestamp;
           if (_canCount(timestamp)) {
             _reps++;
             _lastRepAt = timestamp;
             return _tick(
               countedRep: true,
               sizeRatio: ratio,
-              depthRatio: _depthRatio(deepest),
+              depth: _depthOf(deepest),
+              repTime: leftTopAt == null
+                  ? null
+                  : timestamp.difference(leftTopAt),
             );
           }
         }
@@ -222,6 +253,7 @@ class FaceRepCounter {
     _reps = 0;
     _lastRepAt = null;
     _largestRatioThisRep = null;
+    _dip = 1;
   }
 
   /// Clears everything, including the baseline.
@@ -231,6 +263,8 @@ class FaceRepCounter {
     _phase = FaceRepPhase.calibrating;
     _lastRepAt = null;
     _largestRatioThisRep = null;
+    _leftTopAt = null;
+    _dip = 1;
     _window.clear();
   }
 
@@ -240,6 +274,8 @@ class FaceRepCounter {
     _baselineWidth = null;
     _phase = FaceRepPhase.calibrating;
     _largestRatioThisRep = null;
+    _leftTopAt = null;
+    _dip = 1;
     _window.clear();
   }
 
@@ -282,26 +318,30 @@ class FaceRepCounter {
     return timestamp.difference(last) >= minRepInterval;
   }
 
-  double? _depthRatio(double? deepest) {
-    if (deepest == null) return null;
-    final span = fullDepthRatio - downRatio;
-    if (span <= 0) return 1;
-    return ((deepest - downRatio) / span).clamp(0.0, 1.0);
+  /// How far the face came, against how far it comes in a full push-up.
+  int _depthOf(double deepest) {
+    final span = fullDepthRatio - 1;
+    if (span <= 0) return 100;
+    return ((deepest - 1) / span * 100).round().clamp(0, 100);
   }
 
   FaceRepTick _tick({
     FaceRepIssue issue = FaceRepIssue.none,
     bool countedRep = false,
+    bool missedRep = false,
     double? sizeRatio,
-    double? depthRatio,
+    int? depth,
+    Duration? repTime,
   }) => FaceRepTick(
     reps: _reps,
     phase: _phase,
     issue: issue,
     countedRep: countedRep,
+    missedRep: missedRep,
     isCalibrated: _baselineWidth != null,
     sizeRatio: sizeRatio,
-    depthRatio: depthRatio,
+    depth: depth,
+    repTime: repTime,
   );
 
   static double _median(List<double> values) {

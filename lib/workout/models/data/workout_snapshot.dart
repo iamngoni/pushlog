@@ -11,6 +11,8 @@ class WorkoutSnapshot extends Equatable {
     this.preferences = const WorkoutPreferences(),
     this.updatedAt,
     this.lastSyncedAt,
+    this.deletedSessionIds = const [],
+    this.historyClearedAt,
   });
 
   factory WorkoutSnapshot.fromJson(Map<String, dynamic> json) {
@@ -41,6 +43,13 @@ class WorkoutSnapshot extends Equatable {
               json['lastSyncedAt'] as String,
             )
           : null,
+      deletedSessionIds: [
+        ...(json['deletedSessionIds'] as List<dynamic>? ?? const [])
+            .whereType<String>(),
+      ],
+      historyClearedAt: DateTime.tryParse(
+        json['historyClearedAt'] as String? ?? '',
+      ),
     );
     return snapshot.sessions.isEmpty ? snapshot : snapshot.normalized();
   }
@@ -51,9 +60,26 @@ class WorkoutSnapshot extends Equatable {
   final DateTime? updatedAt;
   final DateTime? lastSyncedAt;
 
+  /// Sessions someone removed, newest first.
+  ///
+  /// Merging two devices adds their sessions together, so without this a
+  /// deleted session would come back from whichever device still had it.
+  final List<String> deletedSessionIds;
+
+  /// When the history was cleared. Anything recorded up to then is gone from
+  /// every device, whichever syncs first.
+  final DateTime? historyClearedAt;
+
+  /// Far more deletions than anyone makes, and few enough to sync quickly.
+  static const int maximumDeletedIds = 1000;
+
+  /// Nothing to lose by taking another copy whole. A cleared or trimmed
+  /// history is not empty in this sense: it has something to say.
   bool get isEmpty =>
       dayTotals.isEmpty &&
       sessions.isEmpty &&
+      deletedSessionIds.isEmpty &&
+      historyClearedAt == null &&
       preferences == const WorkoutPreferences();
 
   WorkoutSnapshot normalized() {
@@ -70,23 +96,49 @@ class WorkoutSnapshot extends Equatable {
     );
   }
 
+  /// Brings two devices together.
+  ///
+  /// Every session from either side is kept, once, in its latest corrected
+  /// form, except those that were deleted or cleared on one of them. Merging
+  /// the same copies again changes nothing, so it is always safe to repeat.
   WorkoutSnapshot mergeWith(WorkoutSnapshot other) {
-    final sessionsById = <String, WorkoutSession>{
-      for (final session in other.sessions) session.id: session,
-      for (final session in sessions) session.id: session,
-    };
+    final deleted = {
+      ...deletedSessionIds,
+      ...other.deletedSessionIds,
+    }.take(maximumDeletedIds).toList();
+    final clearedAt = _latest(historyClearedAt, other.historyClearedAt);
+    final gone = deleted.toSet();
+
+    final sessionsById = <String, WorkoutSession>{};
+    for (final session in sessions.followedBy(other.sessions)) {
+      if (gone.contains(session.id)) continue;
+      if (clearedAt != null && !session.date.isAfter(clearedAt)) continue;
+      sessionsById.update(
+        session.id,
+        (existing) => existing.newerOf(session),
+        ifAbsent: () => session,
+      );
+    }
     final mergedSessions = sessionsById.values.toList()
       ..sort((left, right) => right.date.compareTo(left.date));
     final newestSnapshot = _isAfterOrSame(updatedAt, other.updatedAt)
         ? this
         : other;
 
+    // The first versions kept a total per day and no sessions. With nothing
+    // to rebuild those totals from, keep them as they are.
+    final hasOnlyTotals = sessions.isEmpty && other.sessions.isEmpty;
+
     return WorkoutSnapshot(
-      dayTotals: _totalsFromSessions(mergedSessions),
+      dayTotals: hasOnlyTotals && clearedAt == null
+          ? {...other.dayTotals, ...dayTotals}
+          : _totalsFromSessions(mergedSessions),
       sessions: mergedSessions,
       preferences: newestSnapshot.preferences,
       updatedAt: _latest(updatedAt, other.updatedAt),
       lastSyncedAt: _latest(lastSyncedAt, other.lastSyncedAt),
+      deletedSessionIds: deleted,
+      historyClearedAt: clearedAt,
     );
   }
 
@@ -96,6 +148,9 @@ class WorkoutSnapshot extends Equatable {
     'preferences': preferences.toJson(),
     'updatedAt': updatedAt?.toIso8601String(),
     'lastSyncedAt': lastSyncedAt?.toIso8601String(),
+    if (deletedSessionIds.isNotEmpty) 'deletedSessionIds': deletedSessionIds,
+    if (historyClearedAt != null)
+      'historyClearedAt': historyClearedAt!.toIso8601String(),
   };
 
   String toPrettyJson() => const JsonEncoder.withIndent(
@@ -108,6 +163,8 @@ class WorkoutSnapshot extends Equatable {
     WorkoutPreferences? preferences,
     DateTime? updatedAt,
     DateTime? lastSyncedAt,
+    List<String>? deletedSessionIds,
+    DateTime? historyClearedAt,
   }) {
     return WorkoutSnapshot(
       dayTotals: dayTotals ?? this.dayTotals,
@@ -115,6 +172,8 @@ class WorkoutSnapshot extends Equatable {
       preferences: preferences ?? this.preferences,
       updatedAt: updatedAt ?? this.updatedAt,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      deletedSessionIds: deletedSessionIds ?? this.deletedSessionIds,
+      historyClearedAt: historyClearedAt ?? this.historyClearedAt,
     );
   }
 
@@ -125,6 +184,8 @@ class WorkoutSnapshot extends Equatable {
     preferences,
     updatedAt,
     lastSyncedAt,
+    deletedSessionIds,
+    historyClearedAt,
   ];
 
   static Map<String, int> _totalsFromSessions(

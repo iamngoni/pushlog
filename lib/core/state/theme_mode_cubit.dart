@@ -32,16 +32,6 @@ class ThemeModeCubit extends Cubit<ThemeMode> {
     };
   }
 
-  /// Flips to the opposite of what is on screen right now.
-  ///
-  /// [isDarkNow] is the brightness actually being rendered, which is the
-  /// only thing that makes a toggle predictable while the mode is still
-  /// [ThemeMode.system]: the user is choosing "not this", so the resolved
-  /// brightness decides, not the stored preference.
-  Future<void> toggle({required bool isDarkNow}) {
-    return set(isDarkNow ? ThemeMode.light : ThemeMode.dark);
-  }
-
   Future<void> set(ThemeMode mode) async {
     emit(mode);
     final stored = switch (mode) {

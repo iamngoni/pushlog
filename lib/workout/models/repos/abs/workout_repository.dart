@@ -11,5 +11,10 @@ abstract class WorkoutRepository {
 
   Future<Either<ApplicationError, WorkoutSnapshot>> resetSnapshot();
 
+  /// Clears this phone's copy for [uid] only. Deleting an account calls this
+  /// once the server has let go of its own copy, when nobody is signed in to
+  /// reset anything.
+  Future<Either<ApplicationError, Unit>> clearLocal({required String uid});
+
   Future<Either<ApplicationError, String>> exportJson();
 }

@@ -1,24 +1,18 @@
-//
-//  pushlog
-//  pushlog_logo.dart
-//
-//  Copyright (c) 2026 Codecraft Solutions. All rights reserved.
-//
+import 'package:flutter/widgets.dart';
+import 'package:pushlog/core/configs/app_theme.dart';
 
-import 'package:flutter/material.dart';
-
-/// The Pushlog brand mark.
+/// The Pushlog mark: a tick with two reps standing in it.
 ///
-/// Shipped as a raster rather than the SVG beside it: rendering the vector
-/// would mean adding an SVG package for a single image, and the source is
-/// 614x567, which is already well past 3x for the sizes it is drawn at.
-///
-/// The mark is sized by [height] and keeps its own aspect ratio, so it can
-/// sit inside a stretched column without being pulled out of shape.
+/// Shipped as a picture rather than the SVG beside it, because drawing the
+/// vector would mean adding a package for one image and the source is
+/// already several times larger than it is ever shown.
 class PushlogLogo extends StatelessWidget {
-  const PushlogLogo({this.height = 76, super.key});
+  const PushlogLogo({this.height = 24, this.color, super.key});
 
   final double height;
+
+  /// Defaults to the page's ink. Lime is for reps.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -26,8 +20,8 @@ class PushlogLogo extends StatelessWidget {
       'assets/brand/Pushlog-logo.png',
       height: height,
       fit: BoxFit.contain,
-      // Decorative. The wordmark directly beneath already names the app, so
-      // announcing the image would say "Pushlog" twice.
+      color: color ?? AppTheme.of(context).ink,
+      // The name is always written beside it.
       excludeFromSemantics: true,
     );
   }

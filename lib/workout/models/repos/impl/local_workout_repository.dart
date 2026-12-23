@@ -51,11 +51,18 @@ class LocalWorkoutRepository {
     );
   }
 
-  Future<void> resetScopedData() async {
-    await storage.remove(_scoped(snapshotKey));
-    await storage.remove(_scoped(dayTotalsKey));
-    await storage.remove(_scoped(sessionsKey));
-    await storage.remove(_scoped(preferencesKey));
+  /// Clears one person's training from this phone. Whoever is signed in,
+  /// unless [scope] names someone else.
+  Future<void> resetScopedData({String? scope}) async {
+    final owner = scope ?? scopeResolver();
+    for (final key in const [
+      snapshotKey,
+      dayTotalsKey,
+      sessionsKey,
+      preferencesKey,
+    ]) {
+      await storage.remove('$key.$owner');
+    }
   }
 
   Future<String> exportScopedJson() async {

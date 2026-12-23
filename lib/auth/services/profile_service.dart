@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pushlog/auth/models/user_profile.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
+import 'package:pushlog/core/services/storage_service.dart';
 import 'package:pushlog/friends/models/friend_activity.dart';
 import 'package:pushlog/friends/models/friend_profile.dart';
 import 'package:pushlog/friends/models/friend_request.dart';
@@ -23,24 +25,50 @@ class UsernameClaimResult {
 }
 
 class ProfileService {
-  ProfileService(this._api);
+  ProfileService(this._api, {required StorageService storage})
+    : _storage = storage;
+
+  static const String _storageKey = 'pushlog_profile';
 
   final PushlogApiClient _api;
-  final StreamController<UserProfile?> _profileUpdates =
-      StreamController<UserProfile?>.broadcast();
+  final StorageService _storage;
+  final StreamController<UserProfile> _profileUpdates =
+      StreamController<UserProfile>.broadcast();
   UserProfile? _cachedProfile;
 
-  Stream<UserProfile?> watchProfile(String uid) async* {
+  /// The person with this [uid] as the server last knew them, if they were
+  /// the last one signed in on this phone. Answers without a connection.
+  UserProfile? remembered(String uid) {
     final cached = _cachedProfile;
-    if (cached != null && cached.uid == uid) {
-      yield cached;
-    } else {
-      yield await _loadOwnProfile();
+    if (cached != null) return cached.uid == uid ? cached : null;
+    final stored = _storage.getString(_storageKey);
+    if (stored == null) return null;
+    try {
+      final profile = UserProfile.fromJson(
+        jsonDecode(stored) as Map<String, dynamic>,
+      );
+      return profile.uid == uid ? _cachedProfile = profile : null;
+    } on Object {
+      // Written by some other version. The server still has the real one.
+      return null;
     }
-    yield* _profileUpdates.stream.where(
-      (profile) => profile == null || profile.uid == uid,
-    );
   }
+
+  /// The profile as it is now, and again each time it changes.
+  Stream<UserProfile> watchProfile(String uid) => Stream.multi((listener) {
+    final updates = _profileUpdates.stream
+        .where((profile) => profile.uid == uid)
+        .listen(listener.add);
+    listener.onCancel = updates.cancel;
+    final known = remembered(uid);
+    if (known != null) {
+      listener.add(known);
+    } else {
+      unawaited(
+        _loadOwnProfile().then<void>((_) {}, onError: listener.addError),
+      );
+    }
+  });
 
   Future<void> ensureProfileShell(User user) async {
     final response = await _api.put('/v1/profile');
@@ -71,6 +99,12 @@ class ProfileService {
       }
       return const UsernameClaimResult.failure(
         'Unable to claim username right now.',
+      );
+    } on Exception {
+      // No signal, or no answer in time. Left alone, the button would turn
+      // for ever.
+      return const UsernameClaimResult.failure(
+        'Couldn’t reach Pushlog. Check your connection and try again.',
       );
     }
   }
@@ -211,10 +245,13 @@ class ProfileService {
     );
   }
 
-  Future<void> deleteAccountData({required String uid}) async {
-    await _api.delete('/v1/account');
+  Future<void> deleteAccountData({required String uid}) =>
+      _api.delete('/v1/account');
+
+  /// Whoever was signed in here has left.
+  Future<void> forget() async {
     _cachedProfile = null;
-    _profileUpdates.add(null);
+    await _storage.remove(_storageKey);
   }
 
   static String? normalizeUsername(String input) {
@@ -264,6 +301,7 @@ class ProfileService {
 
   void _cacheProfile(UserProfile profile) {
     _cachedProfile = profile;
+    unawaited(_storage.setString(_storageKey, jsonEncode(profile.toJson())));
     _profileUpdates.add(profile);
   }
 

@@ -36,6 +36,7 @@ class FriendsCubit extends Cubit<FriendsState> {
       final outgoingRequests = await _profileService.loadOutgoingFriendRequests(
         ownerUid: me.uid,
       );
+      if (isClosed) return;
       final friendIds = leaderboard
           .where((entry) => !entry.isMe)
           .map((entry) => entry.uid)
@@ -62,6 +63,7 @@ class FriendsCubit extends Cubit<FriendsState> {
         ),
       );
     } on Exception catch (error) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           isLoading: false,
@@ -75,38 +77,32 @@ class FriendsCubit extends Cubit<FriendsState> {
     required UserProfile me,
     required String query,
   }) async {
+    final isLongEnough = query.trim().length >= 2;
     emit(
       state.copyWith(
         searchQuery: query,
-        isSearching: query.trim().length >= 2,
+        isSearching: isLongEnough,
+        hasSearchFailed: false,
+        searchResults: isLongEnough ? null : const [],
       ),
     );
-    if (query.trim().length < 2) {
-      emit(
-        state.copyWith(
-          isSearching: false,
-          searchResults: const [],
-        ),
-      );
-      return;
-    }
+    if (!isLongEnough) return;
 
     try {
       final results = await _profileService.searchUsersByUsername(
         query,
         excludeUid: me.uid,
       );
+      // An answer to a name that has since been typed over.
+      if (isClosed || state.searchQuery != query) return;
+      emit(state.copyWith(isSearching: false, searchResults: results));
+    } on Exception {
+      if (isClosed || state.searchQuery != query) return;
       emit(
         state.copyWith(
           isSearching: false,
-          searchResults: results,
-        ),
-      );
-    } on Exception catch (error) {
-      emit(
-        state.copyWith(
-          isSearching: false,
-          error: error.toString(),
+          hasSearchFailed: true,
+          searchResults: const [],
         ),
       );
     }

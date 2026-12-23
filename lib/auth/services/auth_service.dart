@@ -83,6 +83,39 @@ class AuthService {
     }
   }
 
+  /// Has the person sign in once more, unless they only just did.
+  ///
+  /// Firebase will not delete an account on an old sign-in. Asking first
+  /// means that finding out cannot come after their training is gone.
+  Future<void> confirmIdentity() async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'no-current-user',
+        message: 'No signed-in account to delete.',
+      );
+    }
+    final signedInAt = user.metadata.lastSignInTime;
+    if (signedInAt != null &&
+        DateTime.now().difference(signedInAt).abs() <
+            const Duration(minutes: 3)) {
+      return;
+    }
+
+    final providers = {for (final info in user.providerData) info.providerId};
+    if (providers.contains(GoogleAuthProvider.PROVIDER_ID)) {
+      await initialize();
+      final account = await _googleSignIn.authenticate();
+      await user.reauthenticateWithCredential(
+        GoogleAuthProvider.credential(
+          idToken: account.authentication.idToken,
+        ),
+      );
+    } else {
+      await user.reauthenticateWithProvider(AppleAuthProvider());
+    }
+  }
+
   Future<void> deleteCurrentUser() async {
     final user = _firebaseAuth.currentUser;
     if (user == null) {

@@ -1,7 +1,9 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'package:glados/glados.dart';
 import 'package:pushlog/workout/models/data/workout_preferences.dart';
 import 'package:pushlog/workout/models/data/workout_session.dart';
 import 'package:pushlog/workout/models/data/workout_snapshot.dart';
+
+import '../../support/generators.dart';
 
 void main() {
   group('WorkoutSnapshot', () {
@@ -157,5 +159,111 @@ void main() {
       });
       expect(snapshot.sessions, isEmpty);
     });
+
+    test('a set deleted on one phone does not come back from the other', () {
+      final session = WorkoutSession(
+        id: 'mistake',
+        date: DateTime(2026, 12, 22, 7),
+        reps: 50,
+        source: WorkoutSource.manual,
+      );
+      const phone = WorkoutSnapshot(deletedSessionIds: ['mistake']);
+      final tablet = WorkoutSnapshot(sessions: [session]).normalized();
+
+      expect(phone.mergeWith(tablet).sessions, isEmpty);
+      expect(tablet.mergeWith(phone).sessions, isEmpty);
+      expect(tablet.mergeWith(phone).dayTotals, isEmpty);
+    });
+
+    test('clearing the history clears it everywhere, up to that moment', () {
+      WorkoutSession at(int day) => WorkoutSession(
+        id: 'day-$day',
+        date: DateTime(2026, 12, day, 7),
+        reps: 10,
+        source: WorkoutSource.manual,
+      );
+      final cleared = WorkoutSnapshot(
+        historyClearedAt: DateTime(2026, 12, 20),
+      );
+      final other = WorkoutSnapshot(
+        sessions: [at(18), at(21)],
+      ).normalized();
+
+      expect(
+        other.mergeWith(cleared).sessions.map((session) => session.id),
+        ['day-21'],
+      );
+      expect(cleared.isEmpty, isFalse);
+    });
+
+    Glados(any.snapshot).test('nothing is lost by saving it', (snapshot) {
+      expect(WorkoutSnapshot.fromJson(snapshot.toJson()), snapshot);
+    });
+
+    Glados(any.snapshot).test('merging with itself changes nothing', (phone) {
+      expect(phone.mergeWith(phone), phone);
+    });
+
+    // What two phones agree on. Settings come from whichever saved last, and
+    // a tie between those is not worth an opinion.
+    ({Map<String, int> totals, Set<WorkoutSession> sets, Set<String> gone})
+    agreed(WorkoutSnapshot snapshot) => (
+      totals: snapshot.dayTotals,
+      sets: snapshot.sessions.toSet(),
+      gone: snapshot.deletedSessionIds.toSet(),
+    );
+
+    void expectSame(WorkoutSnapshot a, WorkoutSnapshot b) {
+      expect(agreed(a).totals, agreed(b).totals);
+      expect(agreed(a).sets, agreed(b).sets);
+      expect(agreed(a).gone, agreed(b).gone);
+      expect(a.historyClearedAt, b.historyClearedAt);
+    }
+
+    Glados2(any.snapshot, any.snapshot).test(
+      'two phones end up the same, whichever syncs first',
+      (phone, tablet) {
+        expectSame(phone.mergeWith(tablet), tablet.mergeWith(phone));
+      },
+    );
+
+    Glados2(any.snapshot, any.snapshot).test(
+      'syncing again changes nothing',
+      (phone, tablet) {
+        final once = phone.mergeWith(tablet);
+        expect(once.mergeWith(tablet), once);
+        expect(once.mergeWith(phone), once);
+      },
+    );
+
+    Glados3(any.snapshot, any.snapshot, any.snapshot).test(
+      'the order three phones sync in does not matter',
+      (phone, tablet, web) {
+        expectSame(
+          phone.mergeWith(tablet).mergeWith(web),
+          phone.mergeWith(web.mergeWith(tablet)),
+        );
+      },
+    );
+
+    Glados2(any.snapshot, any.snapshot).test(
+      'only what was deleted or cleared is missing, and it stays missing',
+      (phone, tablet) {
+        final merged = phone.mergeWith(tablet);
+        final kept = {for (final session in merged.sessions) session.id};
+        final gone = {...phone.deletedSessionIds, ...tablet.deletedSessionIds};
+        final cleared = merged.historyClearedAt;
+        for (final session in [...phone.sessions, ...tablet.sessions]) {
+          final isGone =
+              gone.contains(session.id) ||
+              (cleared != null && !session.date.isAfter(cleared));
+          expect(kept.contains(session.id), !isGone);
+        }
+        expect(
+          merged.dayTotals.values.fold<int>(0, (total, reps) => total + reps),
+          merged.sessions.fold<int>(0, (total, set) => total + set.reps),
+        );
+      },
+    );
   });
 }

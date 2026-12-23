@@ -23,7 +23,9 @@ import 'package:pushlog/core/state/theme_mode_cubit.dart';
 import 'package:pushlog/friends/state/friends_cubit.dart';
 import 'package:pushlog/live/services/face_tracking_service.dart';
 import 'package:pushlog/platform/health/health_service.dart';
+import 'package:pushlog/platform/phone/phone_service.dart';
 import 'package:pushlog/platform/watch/watch_service.dart';
+import 'package:pushlog/settings/services/alert_access.dart';
 import 'package:pushlog/weight/models/repos/abs/weight_repository.dart';
 import 'package:pushlog/weight/models/repos/impl/cloud_weight_repository.dart';
 import 'package:pushlog/weight/models/repos/impl/local_weight_repository.dart';
@@ -59,11 +61,12 @@ Future<void> configureInjection({required AppEnvironment environment}) async {
     storage: storageService,
     scopeResolver: () => firebaseAuth.currentUser?.uid ?? 'guest',
   );
-  final profileService = ProfileService(api);
+  final profileService = ProfileService(api, storage: storageService);
   const appInfoService = AppInfoService();
   const healthService = HealthService();
   final faceTrackingService = FaceTrackingService();
-  const watchService = WatchService();
+  final watchService = WatchService();
+  const phoneService = PhoneService();
   final authService = AuthService(
     firebaseAuth,
     googleSignIn,
@@ -98,6 +101,10 @@ Future<void> configureInjection({required AppEnvironment environment}) async {
     ..registerSingleton<HealthService>(healthService)
     ..registerSingleton<FaceTrackingService>(faceTrackingService)
     ..registerSingleton<WatchService>(watchService)
+    ..registerSingleton<PhoneService>(phoneService)
+    ..registerSingleton<AlertAccess>(
+      AlertAccess(reminders: reminderService, phone: phoneService),
+    )
     ..registerSingleton<LocalWorkoutRepository>(
       localRepository,
     )
@@ -111,10 +118,10 @@ Future<void> configureInjection({required AppEnvironment environment}) async {
         authService: getIt<AuthService>(),
         profileService: getIt<ProfileService>(),
         reminderService: getIt<ReminderService>(),
+        watchService: getIt<WatchService>(),
       ),
     )
-    // Singleton, not a factory: the chosen theme has to outlive any
-    // one screen and stay the same instance the MaterialApp listens to.
+    // One for the whole app. The choice has to outlive any one screen.
     ..registerSingleton<ThemeModeCubit>(ThemeModeCubit(storageService))
     ..registerFactory<FriendsCubit>(
       () => FriendsCubit(getIt<ProfileService>()),

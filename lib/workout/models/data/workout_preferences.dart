@@ -22,6 +22,7 @@ class WorkoutPreferences extends Equatable {
     this.competitionNotificationsEnabled = true,
     this.healthSyncEnabled = false,
     this.liveDevicePreference = LiveDevicePreference.iphoneOnly,
+    this.watchEnabled = true,
     this.trainingPlan,
   });
 
@@ -43,6 +44,7 @@ class WorkoutPreferences extends Equatable {
           (value) => value.name == json['liveDevicePreference'],
           orElse: () => LiveDevicePreference.iphoneOnly,
         ),
+        watchEnabled: (json['watchEnabled'] as bool?) ?? true,
         trainingPlan: json['trainingPlan'] == null
             ? null
             : TrainingPlan.fromJson(
@@ -58,7 +60,13 @@ class WorkoutPreferences extends Equatable {
   final bool comebackRemindersEnabled;
   final bool competitionNotificationsEnabled;
   final bool healthSyncEnabled;
+
+  /// Versions before 1.3.0 asked for this before every session. Kept so that
+  /// a phone still on one of them does not lose its choice.
   final LiveDevicePreference liveDevicePreference;
+
+  /// Whether a paired watch with Pushlog on it joins in during a set.
+  final bool watchEnabled;
   final TrainingPlan? trainingPlan;
 
   bool get hasCompletedOnboarding => trainingPlan != null;
@@ -78,6 +86,8 @@ class WorkoutPreferences extends Equatable {
     'competitionNotificationsEnabled': competitionNotificationsEnabled,
     'healthSyncEnabled': healthSyncEnabled,
     'liveDevicePreference': liveDevicePreference.name,
+    // Left out until it is switched off.
+    if (!watchEnabled) 'watchEnabled': false,
     'trainingPlan': trainingPlan?.toJson(),
   };
 
@@ -91,6 +101,7 @@ class WorkoutPreferences extends Equatable {
     bool? competitionNotificationsEnabled,
     bool? healthSyncEnabled,
     LiveDevicePreference? liveDevicePreference,
+    bool? watchEnabled,
     TrainingPlan? Function()? trainingPlan,
   }) => WorkoutPreferences(
     remindersEnabled: remindersEnabled ?? this.remindersEnabled,
@@ -106,6 +117,7 @@ class WorkoutPreferences extends Equatable {
         competitionNotificationsEnabled ?? this.competitionNotificationsEnabled,
     healthSyncEnabled: healthSyncEnabled ?? this.healthSyncEnabled,
     liveDevicePreference: liveDevicePreference ?? this.liveDevicePreference,
+    watchEnabled: watchEnabled ?? this.watchEnabled,
     trainingPlan: trainingPlan == null ? this.trainingPlan : trainingPlan(),
   );
 
@@ -120,6 +132,7 @@ class WorkoutPreferences extends Equatable {
     competitionNotificationsEnabled,
     healthSyncEnabled,
     liveDevicePreference,
+    watchEnabled,
     trainingPlan,
   ];
 }

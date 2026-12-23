@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
         PermissionController.createRequestPermissionResultContract()
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var wearSessionManager: PushlogWearSessionManager? = null
+    private var phoneChannel: PushlogPhoneChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -44,6 +45,10 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler(::handleHealthCall)
         wearSessionManager = PushlogWearSessionManager(
             context = this,
+            messenger = flutterEngine.dartExecutor.binaryMessenger,
+        )
+        phoneChannel = PushlogPhoneChannel(
+            activity = this,
             messenger = flutterEngine.dartExecutor.binaryMessenger,
         )
     }
@@ -61,6 +66,8 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         wearSessionManager?.close()
         wearSessionManager = null
+        phoneChannel?.close()
+        phoneChannel = null
         healthScope.cancel()
         pendingPermissionResult?.success(false)
         pendingPermissionResult = null
