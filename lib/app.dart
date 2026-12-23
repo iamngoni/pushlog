@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pushlog/app/views/widgets/root_view.dart';
+import 'package:pushlog/app/views/widgets/tablet_zoom.dart';
 import 'package:pushlog/auth/state/auth_cubit.dart';
 import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/state/theme_mode_cubit.dart';
@@ -53,7 +54,7 @@ class App extends StatelessWidget {
               data: media.copyWith(
                 textScaler: media.textScaler.clamp(maxScaleFactor: 1.4),
               ),
-              child: child ?? const SizedBox.shrink(),
+              child: TabletZoom(child: child ?? const SizedBox.shrink()),
             );
           },
           home: const RootView(),

@@ -13,6 +13,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pushlog/app/views/widgets/tablet_zoom.dart';
 import 'package:pushlog/auth/state/auth_cubit.dart';
 import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/state/theme_mode_cubit.dart';
@@ -109,7 +110,7 @@ class DemoApp {
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear((textPercent ?? 100) / 100),
             ),
-            child: child!,
+            child: TabletZoom(child: child!),
           ),
           home: screen.page(),
         ),

@@ -16,7 +16,8 @@ import '../../support/fonts.dart';
 import '../../support/page_tester.dart';
 import '../../support/pages.dart';
 
-/// Opens every page there is on the phones that have the least room.
+/// Opens every page there is on the phones that have the least room, and
+/// on tablets both ways round.
 /// Anything that does not fit fails the test by itself.
 void main() {
   setUpAll(loadFonts);
@@ -39,6 +40,18 @@ void main() {
       'a phone on its side',
       Size(844, 390),
       EdgeInsets.only(bottom: 21),
+      100,
+    ),
+    (
+      'a small tablet',
+      Size(744, 1133),
+      EdgeInsets.only(top: 24, bottom: 20),
+      100,
+    ),
+    (
+      'a large tablet on its side',
+      Size(1376, 1032),
+      EdgeInsets.only(top: 32, bottom: 25),
       100,
     ),
   ]) {

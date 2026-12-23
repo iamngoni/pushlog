@@ -358,10 +358,10 @@ Future<void> pickBest(WidgetTester tester) async {
     (widget) => widget.runtimeType.toString() == 'RepSlider',
   );
   await reveal(tester, slider);
-  final box = tester.getRect(slider);
+  final box = tester.renderObject<RenderBox>(slider);
   // The middle of the 24th of 60 marks.
-  final x = box.left + 16 + (box.width - 32) * 23.5 / 60;
-  await tester.tapAt(Offset(x, box.center.dy));
+  final x = 16 + (box.size.width - 32) * 23.5 / 60;
+  await tester.tapAt(box.localToGlobal(Offset(x, box.size.height / 2)));
   await settle(tester);
 }
 
