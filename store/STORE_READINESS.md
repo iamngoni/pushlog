@@ -41,14 +41,16 @@ production flavour to the empty legacy Worker.
   disclosed before the camera permission is requested. What is kept is the
   depth and time of each counted rep. Accepted friends never receive those.
 - Apple Health and Health Connect are optional, requested in context, and used
-  only to write a workout the user chose to save.
+  to write a workout the user chose to save. During a set the Apple Watch app
+  also reads heart rate and active energy, to show them.
 - Friends are accepted explicitly. A user can report and immediately block an
   accepted friend; blocking removes the connection and prevents rediscovery or
   a new request in either direction.
 - Notification tokens are not written to production logs.
 - iOS and watchOS targets contain privacy manifests. The watch manifest declares
   App Group `UserDefaults` access with required reason `1C8F.1`.
-- Store-safe iPhone and Android screenshot sets are in `store/*/screenshots`.
+- The pictures for both listings are in `store/*/screenshots`, drawn from the
+  app itself. See `store/README.md`.
 - Android production release signing is configured and the local keystore is
   present. Never ship a debug-signed artifact.
 
