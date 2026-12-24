@@ -29,7 +29,8 @@ place. The words are in `tool/store/pictures.dart`, and the person in them is
 in `test/support/demo.dart`. `--dart-define=ONLY=1-today,3-review` draws some
 of them, and `--dart-define=OUT=/tmp/store` puts them somewhere else.
 
-The people in the pictures were generated and are nobody.
+The people in the pictures were generated and are nobody. Google Play labels a
+picture with a generated face in it, so its own show friends by their initials.
 
 Look at every picture before uploading it. A test cannot tell a good one from
 a poor one.

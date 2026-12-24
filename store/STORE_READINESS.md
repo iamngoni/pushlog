@@ -1,6 +1,6 @@
 # Pushlog store readiness
 
-Last reviewed: 23 December 2026
+Last reviewed: 24 December 2026
 
 This file is the source of truth for App Store Connect and Google Play Console
 answers. Keep the public policy and the shipped app behaviour aligned with it.
@@ -15,7 +15,7 @@ answers. Keep the public policy and the shipped app behaviour aligned with it.
 | Android application ID | `za.co.codecraftsolutions.pushlog` |
 | Current version | `1.3.0` |
 | Local Flutter build / Android version code | `28` |
-| Latest valid Xcode Cloud build | `48` |
+| Latest valid Xcode Cloud build | `64` |
 | Privacy policy | <https://pushlog.iamngoni.dev/privacy/> |
 | Terms | <https://pushlog.iamngoni.dev/terms/> |
 | Account deletion | <https://pushlog.iamngoni.dev/delete-account/> |
@@ -38,7 +38,8 @@ production flavour to the empty legacy Worker.
 - Deletion cascades through the Pushlog D1 profile, workout, friend, device,
   and notification records before the Firebase sign-in account is deleted. The
   account identifier is kept for one day, so that another device that is still
-  signed in cannot put any of it back.
+  signed in cannot put any of it back. A deletion that is cut off is remembered,
+  and the app opens on a page to finish it.
 - Camera frames are processed on-device, never saved or uploaded, and this is
   disclosed before the camera permission is requested. What is kept is the
   depth and time of each counted rep.
@@ -89,6 +90,9 @@ developer-collected Health data. The underlying sensor sample stream remains
 on-device and is not uploaded. Sentry is configured without default PII and no
 Pushlog account identity is attached to diagnostic events.
 
+Age rating: **No** to social media, and to whether it is limited by age. There
+is no feed, and only accepted friends see each other's sets.
+
 App Review notes:
 
 > Pushlog requires sign-in to provide cross-device workout sync, account
@@ -117,6 +121,8 @@ App Review notes:
   diagnostics. Friends, notifications, camera counting and health export are
   optional.
 - Ads declaration: **No ads**.
+- AI-made listing pictures: **Don't label assets**. They are pages of the app,
+  and friends in them have initials instead of generated faces.
 
 Health apps declaration:
 
@@ -140,19 +146,17 @@ Health apps declaration:
 - [ ] Set Google Play's account-deletion web URL to the live deletion page.
 - [x] Confirm the Android phone artifact targets API 36 or later and the Wear OS
       artifact targets API 35 or later.
-- [x] Confirm the signed Android phone and Wear OS AABs report version `1.1.0`
-      with version codes `26` and `360110026`, respectively.
-- [x] Confirm the local iOS production build embeds the watch app and reports
-      version `1.1.0 (26)`, and Xcode Cloud build `48` is valid in App Store
-      Connect.
-- [x] Prepare App Store version `1.1.0`, attach build `48`, set the Health &
-      Fitness category, copyright, content rights, age rating, description,
-      keywords, support URL, marketing URL, subtitle, and privacy-policy URL.
-- [x] Add TestFlight build `48` to Internal and External Testers, add test
+- [x] Confirm the signed Android phone AAB reports version `1.3.0` with version
+      code `28`. The Wear OS AAB was last checked at `1.1.0` (`360110026`).
+- [x] Confirm Xcode Cloud build `64` is valid in App Store Connect.
+- [x] Submit App Store version `1.3.0` with build `64` and its new description,
+      keywords, promotional text and pictures. It is released by hand once
+      Apple has approved it.
+- [x] Add TestFlight build `64` to Internal and External Testers, add test
       notes, and submit it for beta review.
-- [x] Publish the Google Play title, descriptions, store icon, feature graphic,
-      and four real phone screenshots as listing metadata. Version code `25`
-      remains completed on the internal track; production remains empty.
+- [x] Publish version code `28` on Google Play's internal track, and send it for
+      review for 20 % of production with the new descriptions, feature graphic
+      and eight phone screenshots.
 - [ ] Add at least one real 1:1 Wear OS screenshot before opting into Wear OS
       distribution. Do not use a generated or device-framed watch image.
 - [x] Set App Review contact first name, last name, email, and phone number.

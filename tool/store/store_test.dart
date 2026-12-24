@@ -107,43 +107,46 @@ void main() {
           ..devicePixelRatio = device.ratio
           ..physicalSize = device.canvas * device.ratio;
         addTearDown(tester.view.reset);
+        // Google puts a label on pictures with generated faces in them.
+        final photos = DemoPhotos(
+          device == Device.android ? null : 'tool/store/portraits',
+        );
+        debugNetworkImageHttpClientProvider = () =>
+            photos.createHttpClient(null);
+        imageCache
+          ..clear()
+          ..clearLiveImages();
         final screen = pages.firstWhere((page) => page.name == picture.page);
         final app = DemoApp(screen);
         final key = GlobalKey();
-        await HttpOverrides.runZoned(
-          () async {
-            await tester.pumpWidget(
-              RepaintBoundary(
-                key: key,
-                child: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: PictureCanvas(
-                    picture: picture,
-                    device: device,
-                    child: app.widget(),
-                  ),
-                ),
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: PictureCanvas(
+                picture: picture,
+                device: device,
+                child: app.widget(),
               ),
-            );
-            await loadPictures(tester, find.byType(MaterialApp));
-            await settle(tester);
-            await screen.then?.call(tester);
-            await settle(tester);
-            await save(
-              tester,
-              key,
-              ratio: device.ratio,
-              path: '$out/$folder/${picture.name}.png',
-            );
-            // Timers that wait for midnight must not outlive the test.
-            await tester.pumpWidget(const SizedBox());
-            await tester.pump(const Duration(seconds: 5));
-          },
-          createHttpClient: DemoPhotos(
-            'tool/store/portraits',
-          ).createHttpClient,
+            ),
+          ),
         );
+        await loadPictures(tester, find.byType(MaterialApp));
+        await settle(tester);
+        await screen.then?.call(tester);
+        await settle(tester);
+        await save(
+          tester,
+          key,
+          ratio: device.ratio,
+          path: '$out/$folder/${picture.name}.png',
+        );
+        // Timers that wait for midnight must not outlive the test.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 5));
         await app.close();
+        debugNetworkImageHttpClientProvider = null;
         debugDefaultTargetPlatformOverride = null;
       });
     }
