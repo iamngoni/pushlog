@@ -154,9 +154,9 @@ Health apps declaration:
       Apple has approved it.
 - [x] Add TestFlight build `64` to Internal and External Testers, add test
       notes, and submit it for beta review.
-- [x] Publish version code `28` on Google Play's internal track, and send it for
-      review for 20 % of production with the new descriptions, feature graphic
-      and eight phone screenshots.
+- [x] Publish version code `28` on Google Play's internal track, then release it
+      in production with the new descriptions, feature graphic and eight phone
+      screenshots. Releases go to everyone at once, never to a share of users.
 - [ ] Add at least one real 1:1 Wear OS screenshot before opting into Wear OS
       distribution. Do not use a generated or device-framed watch image.
 - [x] Set App Review contact first name, last name, email, and phone number.
