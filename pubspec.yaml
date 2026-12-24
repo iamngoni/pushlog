@@ -57,9 +57,8 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
-    # The brand mark only. pushlog_icon_master.png is an 813KB source file
-    # for generating launcher icons, so it is deliberately not bundled.
-    - assets/brand/Pushlog-logo.png
+    # assets/brand is left out on purpose: it holds the source art for the
+    # launcher icons, and the app draws its own mark.
     # The picture on the welcome page. Generated, so nobody in it is real.
     - assets/photos/welcome.webp
     # Both typefaces and the icons are open source. The licence texts ship

@@ -81,12 +81,10 @@ Future<void> save(
 Future<void> loadPictures(WidgetTester tester, Finder within) =>
     tester.runAsync(() async {
       final context = tester.element(within);
-      for (final asset in const [
-        'assets/brand/Pushlog-logo.png',
-        'assets/photos/welcome.webp',
-      ]) {
-        await precacheImage(AssetImage(asset), context);
-      }
+      await precacheImage(
+        const AssetImage('assets/photos/welcome.webp'),
+        context,
+      );
     });
 
 void main() {

@@ -78,12 +78,10 @@ void drawPages({required bool isDark}) {
           );
           await tester.runAsync(() async {
             final context = tester.element(find.byType(MaterialApp));
-            for (final asset in const [
-              'assets/brand/Pushlog-logo.png',
-              'assets/photos/welcome.webp',
-            ]) {
-              await precacheImage(AssetImage(asset), context);
-            }
+            await precacheImage(
+              const AssetImage('assets/photos/welcome.webp'),
+              context,
+            );
           });
           await settle(tester);
           await screen.then?.call(tester);
