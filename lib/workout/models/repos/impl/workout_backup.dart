@@ -75,7 +75,7 @@ class WorkoutBackup {
       final both = theirs == null ? mine : mine.mergeWith(theirs);
       try {
         return await _send(
-          both.copyWith(updatedAt: savedAt),
+          both.copyWith(updatedAt: () => savedAt ?? both.updatedAt),
           basedOn: seen.hash,
         );
       } on PushlogApiException catch (error) {

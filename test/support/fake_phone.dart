@@ -82,6 +82,8 @@ class FakeReminders extends Fake implements ReminderService {
   /// What they were last set up from. Null when there are none.
   WorkoutPreferences? following;
 
+  int timesSetUp = 0;
+
   @override
   Future<bool> requestPermissions() async => allows;
 
@@ -89,7 +91,10 @@ class FakeReminders extends Fake implements ReminderService {
   Future<void> syncPreferences(
     WorkoutPreferences preferences, {
     Map<String, int> dayTotals = const {},
-  }) async => following = preferences.remindersEnabled ? preferences : null;
+  }) async {
+    timesSetUp++;
+    following = preferences.remindersEnabled ? preferences : null;
+  }
 
   @override
   Future<void> cancelAllManaged() async => following = null;

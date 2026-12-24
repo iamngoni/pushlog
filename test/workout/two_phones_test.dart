@@ -241,27 +241,46 @@ void main() {
   });
 
   // Before 1.3.0 nobody noted when a setting was changed or a count put
-  // right. The phone that saved last is the best guess there is.
+  // right. The phone that saved last is the best guess there is, except for
+  // what never left the other one.
   group('next to an app from before 1.3.0', () {
     final retested = const PlanDraft(fullBest: 33).toPlan(DateTime.now());
 
     /// What such an app saves, with one set in it.
-    WorkoutSnapshot older(DateTime at, {int reps = 20, TrainingPlan? plan}) =>
-        WorkoutSnapshot(
-          sessions: [
-            WorkoutSession(
-              id: 'shared',
-              date: DateTime(2026, 12, 1, 7),
-              reps: reps,
-              source: WorkoutSource.live,
-            ),
-          ],
-          preferences: WorkoutPreferences(trainingPlan: plan),
-          updatedAt: at,
-        ).normalized();
+    WorkoutSnapshot older(
+      DateTime at, {
+      int reps = 20,
+      TrainingPlan? plan,
+      bool isSent = true,
+    }) => WorkoutSnapshot(
+      sessions: [
+        WorkoutSession(
+          id: 'shared',
+          date: DateTime(2026, 12, 1, 7),
+          reps: reps,
+          source: WorkoutSource.live,
+        ),
+      ],
+      preferences: WorkoutPreferences(trainingPlan: plan),
+      updatedAt: at,
+      lastSyncedAt: isSent ? at : DateTime(2026, 12),
+    ).normalized();
 
     void saveElsewhere(WorkoutSnapshot snapshot) =>
         server['alex']!.snapshot = snapshot;
+
+    // Put right in a basement on the old version, and the phone updated
+    // overnight.
+    final unsent = older(
+      DateTime(2026, 12, 21),
+      reps: 15,
+      plan: retested,
+      isSent: false,
+    );
+    void updateWithUnsent() {
+      phone.close();
+      phone.disk['pushlog.snapshot.alex'] = jsonEncode(unsent.toJson());
+    }
 
     void expectEverywhere(Set<String> sets) {
       for (final (kept, settings) in [
@@ -313,8 +332,6 @@ void main() {
       expectEverywhere({'shared', 'set'});
     });
 
-    // Put right in a basement on the old version, and the phone updated
-    // overnight.
     for (final (ending, train) in [
       (
         'opened again with signal',
@@ -345,23 +362,51 @@ void main() {
         },
       ),
     ]) {
-      test('and what it never got to send, $ending', () async {
-        phone.close();
-        phone.disk['pushlog.snapshot.alex'] = jsonEncode(
-          older(DateTime(2026, 12, 21), reps: 15, plan: retested).toJson(),
-        );
+      for (final (meanwhile, savedElsewhereAt) in [
+        ('', DateTime(2026, 12, 20)),
+        (' after the other had saved', DateTime.now()),
+      ]) {
+        test('and what it never got to send, $ending$meanwhile', () async {
+          updateWithUnsent();
+          saveElsewhere(older(savedElsewhereAt, plan: plan));
 
-        await train();
-        expectEverywhere({'shared', 'set'});
-      });
+          await train();
+          expectEverywhere({'shared', 'set'});
+        });
+      }
     }
 
-    test('and this phone is as recent as the server afterwards', () async {
-      saveElsewhere(older(DateTime.now(), reps: 15, plan: retested));
+    test('and what it only sends once the other has saved', () async {
       await phone.count('set');
+      // It has both copies by then, and says how recent the later one was.
+      final both = onServer();
+      saveElsewhere(
+        both.copyWith(
+          sessions: [
+            for (final set in both.sessions)
+              set.id == 'shared' ? set.copyWith(reps: 15) : set,
+          ],
+          preferences: both.preferences.copyWith(trainingPlan: () => retested),
+        ),
+      );
 
-      expect(phone.screen.updatedAt, onServer().updatedAt);
-      expect((await phone.onDisk()).updatedAt, onServer().updatedAt);
+      await phone.count('another');
+      expectEverywhere({'shared', 'set', 'another'});
+    });
+
+    test('and nothing of that is left to send once it has gone up', () async {
+      updateWithUnsent();
+      phone.hasSignal = false;
+      await phone.open();
+      await phone.count('set');
+      expect(phone.screen.updatedAt, unsent.updatedAt);
+      expect((await phone.onDisk()).updatedAt, unsent.updatedAt);
+
+      phone.hasSignal = true;
+      await phone.backUp();
+      expect(phone.screen.updatedAt, isNull);
+      expect((await phone.onDisk()).updatedAt, isNull);
+      expect(onServer().updatedAt!.isAfter(unsent.updatedAt!), isTrue);
     });
 
     test('while what was changed here is not undone by it', () async {
@@ -387,6 +432,18 @@ void main() {
     await tablet.count('set');
 
     expect(tablet.reminders.following?.reminderHour, 6);
+  });
+
+  test('and are only set up again when there is something new', () async {
+    final before = phone.reminders.timesSetUp;
+    await phone.count('here');
+    expect(phone.reminders.timesSetUp, before + 1);
+
+    await tablet.count('elsewhere');
+    await phone.backUp();
+    expect(phone.reminders.timesSetUp, before + 3);
+    await phone.backUp();
+    expect(phone.reminders.timesSetUp, before + 4);
   });
 
   group('someone else signs in on the same phone', () {

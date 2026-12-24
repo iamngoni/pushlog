@@ -506,7 +506,11 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
           ),
         );
         // Trained on another phone, or changed the plan there.
-        if (together != latest) {
+        if (together.preferences != latest.preferences ||
+            !const DeepCollectionEquality().equals(
+              together.dayTotals,
+              latest.dayTotals,
+            )) {
           await _syncReminders(together.preferences, together.dayTotals);
         }
       },
@@ -517,17 +521,18 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
   /// has added, changed, deleted or cleared since. When it does not, this
   /// changes nothing.
   ///
-  /// Settings are only kept over the ones in [saved] when they were changed
-  /// after it was sent. It has been compared with these already.
+  /// What is here is only kept over what is in [saved] when it was changed
+  /// after that was sent. The two have been compared already.
   WorkoutLoaded _broughtTogether(WorkoutLoaded state, WorkoutSnapshot saved) {
-    final merged = _snapshotFromState(state).mergeWith(saved);
+    final here = _snapshotFromState(state).copyWith(updatedAt: () => null);
+    final merged = here.mergeWith(saved);
     return state.copyWith(
       dayTotals: merged.dayTotals,
       sessions: merged.sessions,
       preferences: merged.preferences,
       deletedSessionIds: merged.deletedSessionIds,
       historyClearedAt: merged.historyClearedAt,
-      updatedAt: merged.updatedAt,
+      updatedAt: saved.updatedAt == null ? () => null : null,
     );
   }
 

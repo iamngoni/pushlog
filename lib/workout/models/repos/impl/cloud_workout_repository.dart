@@ -164,8 +164,10 @@ class CloudWorkoutRepository implements WorkoutRepository {
   }) => to.inTurn(() async {
     // Something newer is waiting its turn and carries this with it.
     if (revision != _revision) return mine;
-    final kept = await to.keep(mine, savedAt: savedAt);
-    if (kept == null) return mine;
+    final uploaded = await to.keep(mine, savedAt: savedAt);
+    if (uploaded == null) return mine;
+    // Nothing an older app did here is left to send.
+    final kept = uploaded.copyWith(updatedAt: () => null);
     // A set logged while this was in the air is already on the phone. Writing
     // the uploaded copy over it would lose that set.
     if (revision == _revision) {

@@ -113,10 +113,18 @@ Apps from before 1.3.0 leave `basedOn` out. They are let through, and
 as the depth of each rep and which sets were deleted. It does nothing until a
 newer app has saved something.
 
-Those apps cannot say when they did anything, which leaves a gap for someone
-with an older app on one device and a newer one on another. A set deleted on the
-older one comes back from the newer one, and a setting that the newer one has
-changed can only be changed there again. Updating both closes it.
+Those apps cannot say when they did anything. What has no time of its own goes
+by the copy it is in: the one on this phone if the app never got to send it
+before it was updated, and otherwise whichever was saved later.
+
+That leaves gaps for someone with an older app on one device and a newer one on
+another, and updating both closes them:
+
+- A set deleted on the older one comes back from the newer one.
+- A setting that the newer one has changed can only be changed there again.
+- An older app that was left open saves over a copy it has not seen. Sets that
+  the newer one had backed up are missing from the server until that one next
+  saves or is started again. They are on that phone all along.
 
 A snapshot can be 1.9 MB, which is about 4,500 sets counted by camera. After
 that it is `413 snapshot_too_large`, and the app says that the history is only

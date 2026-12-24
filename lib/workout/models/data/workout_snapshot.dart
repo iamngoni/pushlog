@@ -61,10 +61,10 @@ class WorkoutSnapshot extends Equatable {
 
   /// How recent everything in here is that has no time of its own.
   ///
-  /// Whatever was changed since 1.3.0 has one, so this is about what an older
-  /// app did: when it last saved, here or on the phone it was on. A set saved
-  /// on this phone since makes none of that any newer, and only what goes to
-  /// the server says when that was.
+  /// Whatever was changed since 1.3.0 has one, so this is about what older
+  /// apps did. On the server it is when someone last saved anything. On a
+  /// phone it is when an older app last did, and nothing once that has gone
+  /// up: from then on only another phone can have more to say about it.
   final DateTime? updatedAt;
   final DateTime? lastSyncedAt;
 
@@ -89,6 +89,14 @@ class WorkoutSnapshot extends Equatable {
       deletedSessionIds.isEmpty &&
       historyClearedAt == null &&
       preferences == const WorkoutPreferences();
+
+  /// Whether an older app changed something here and never got to send it.
+  /// The other side cannot have it, however recently that was saved.
+  bool get _hasUnsent {
+    final saved = updatedAt;
+    final synced = lastSyncedAt;
+    return saved != null && (synced == null || saved.isAfter(synced));
+  }
 
   WorkoutSnapshot normalized() {
     if (sessions.isEmpty) {
@@ -120,7 +128,8 @@ class WorkoutSnapshot extends Equatable {
     }.take(maximumDeletedIds).toList();
     final clearedAt = _latest(historyClearedAt, other.historyClearedAt);
     final gone = deleted.toSet();
-    final isLaterSave = isLater(updatedAt, other.updatedAt) ?? true;
+    final isLaterSave =
+        _hasUnsent || (isLater(updatedAt, other.updatedAt) ?? false);
 
     final sessionsById = <String, WorkoutSession>{};
     for (final session in sessions.followedBy(other.sessions)) {
@@ -173,7 +182,7 @@ class WorkoutSnapshot extends Equatable {
     Map<String, int>? dayTotals,
     List<WorkoutSession>? sessions,
     WorkoutPreferences? preferences,
-    DateTime? updatedAt,
+    DateTime? Function()? updatedAt,
     DateTime? lastSyncedAt,
     List<String>? deletedSessionIds,
     DateTime? historyClearedAt,
@@ -182,7 +191,7 @@ class WorkoutSnapshot extends Equatable {
       dayTotals: dayTotals ?? this.dayTotals,
       sessions: sessions ?? this.sessions,
       preferences: preferences ?? this.preferences,
-      updatedAt: updatedAt ?? this.updatedAt,
+      updatedAt: updatedAt != null ? updatedAt() : this.updatedAt,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       deletedSessionIds: deletedSessionIds ?? this.deletedSessionIds,
       historyClearedAt: historyClearedAt ?? this.historyClearedAt,

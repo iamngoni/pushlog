@@ -224,8 +224,8 @@ extension PushlogAny on Any {
     },
   );
 
-  /// One phone's copy from an app before 1.3.0. Those never said when a
-  /// count was corrected or a setting changed.
+  /// One phone's copy from an app before 1.3.0, all of it backed up. Those
+  /// never said when a count was corrected or a setting changed.
   Generator<WorkoutSnapshot> get olderSnapshot => combine4(
     listWithLengthInRange(
       0,
@@ -253,6 +253,7 @@ extension PushlogAny on Any {
         remindersEnabled: hasReminders,
       ),
       updatedAt: updatedAt,
+      lastSyncedAt: updatedAt,
     ).normalized(),
   );
 

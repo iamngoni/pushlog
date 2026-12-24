@@ -281,7 +281,7 @@ void main() {
       'anything from before that was noted is from the last save',
       (earlier, other) {
         final later = other.copyWith(
-          updatedAt: earlier.updatedAt!.add(const Duration(minutes: 1)),
+          updatedAt: () => earlier.updatedAt!.add(const Duration(minutes: 1)),
         );
         final reps = {
           for (final set in earlier.sessions) set.id: set.reps,
@@ -294,6 +294,25 @@ void main() {
           expect({for (final set in merged.sessions) set.id: set.reps}, reps);
           expect(merged.preferences, later.preferences);
         }
+      },
+    );
+
+    Glados2(any.olderSnapshot, any.olderSnapshot).test(
+      'unless this phone never got to send its own',
+      (synced, other) {
+        if (synced.isEmpty) return;
+        final mine = synced.copyWith(
+          lastSyncedAt: synced.updatedAt!.subtract(const Duration(minutes: 1)),
+        );
+        final merged = mine.mergeWith(other);
+        expect(
+          {for (final set in merged.sessions) set.id: set.reps},
+          {
+            for (final set in other.sessions) set.id: set.reps,
+            for (final set in mine.sessions) set.id: set.reps,
+          },
+        );
+        expect(merged.preferences, mine.preferences);
       },
     );
 

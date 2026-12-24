@@ -310,7 +310,7 @@ void main() {
       );
       server.store.snapshot = log([
         set('here'),
-      ]).copyWith(preferences: elsewhere, updatedAt: DateTime(2030));
+      ]).copyWith(preferences: elsewhere, updatedAt: () => DateTime(2030));
 
       final cleared = snapshotOf(await repository.resetSnapshot());
       await repository.saveSnapshot(cleared);

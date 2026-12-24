@@ -185,7 +185,7 @@ class WorkoutLoaded extends WorkoutState {
     PendingUndo? Function()? pendingUndo,
     List<String>? deletedSessionIds,
     DateTime? historyClearedAt,
-    DateTime? updatedAt,
+    DateTime? Function()? updatedAt,
   }) => WorkoutLoaded(
     dayTotals: dayTotals ?? this.dayTotals,
     sessions: sessions ?? this.sessions,
@@ -196,7 +196,7 @@ class WorkoutLoaded extends WorkoutState {
     pendingUndo: pendingUndo != null ? pendingUndo() : this.pendingUndo,
     deletedSessionIds: deletedSessionIds ?? this.deletedSessionIds,
     historyClearedAt: historyClearedAt ?? this.historyClearedAt,
-    updatedAt: updatedAt ?? this.updatedAt,
+    updatedAt: updatedAt != null ? updatedAt() : this.updatedAt,
   );
 
   @override
