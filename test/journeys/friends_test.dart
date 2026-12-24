@@ -13,6 +13,7 @@ import 'package:pushlog/auth/models/user_profile.dart';
 import 'package:pushlog/friends/models/friend_activity.dart';
 import 'package:pushlog/friends/models/friend_profile.dart';
 import 'package:pushlog/friends/views/widgets/board_lane.dart';
+import 'package:pushlog/friends/views/widgets/friend_session_row.dart';
 import 'package:pushlog/weight/models/data/weight_entry.dart';
 
 import '../support/demo.dart';
@@ -145,6 +146,18 @@ void main() {
     await tester.tap(find.byType(BoardLane).first);
     await tester.rest();
     app.sees('maya’s sessions');
+
+    // Yesterday: a set by camera and one by hand. How hard they were is
+    // nobody's business but maya's.
+    await tester.tap(find.byType(FriendSessionRow).at(1));
+    await tester.rest();
+    app
+      ..sees('6:50 AM, camera')
+      ..sees('6:58 AM, by hand');
+    expect(find.textContaining('bpm'), findsNothing);
+    expect(find.textContaining('kcal'), findsNothing);
+    expect(find.textContaining('a rep'), findsNothing);
+    await app.swipeBack();
 
     await app.pressIcon('Remove or report');
     await app.press('Remove');

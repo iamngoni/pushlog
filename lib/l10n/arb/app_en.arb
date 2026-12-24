@@ -308,14 +308,6 @@
     },
     "lessThanAMinute": "under a minute",
     "extraReps": "Extra reps",
-    "extraRepsCount": "{reps, plural, =1{1 extra rep} other{{reps} extra reps}}",
-    "@extraRepsCount": {
-        "placeholders": {
-            "reps": {
-                "type": "int"
-            }
-        }
-    },
     "doneBehind": "{reps} behind {name}",
     "@doneBehind": {
         "placeholders": {
@@ -399,7 +391,6 @@
     },
     "planFinishedHelp": "You reached the end of your plan. Make a new one from what you can do now.",
     "makeNewPlan": "Make a new plan",
-    "testDueTitle": "Test week",
     "testDueHelp": "See how many you can do in a row. The plan moves with it.",
     "testDueAction": "Test your best",
     "addRepsTitle": "Extra reps",
@@ -470,10 +461,6 @@
     "@today": {
         "description": "Read out for a lane of reps."
     },
-    "extraRepsLabel": "Extra",
-    "@extraRepsLabel": {
-        "description": "Read out for a lane of reps."
-    },
     "raceSpoken": "{name}, {reps} reps today",
     "@raceSpoken": {
         "description": "Read out for a lane of reps.",
@@ -515,7 +502,6 @@
     },
     "countTitleExtra": "Extra reps",
     "countTitleTest": "Test your best",
-    "cameraOpening": "Opening the camera",
     "positionFloorTitle": "Put the phone on the floor",
     "positionFloorHelp": "Screen up, under your face. Counting won’t start while you’re holding it.",
     "positionLeanTitle": "Lean over the phone",
@@ -1582,11 +1568,37 @@
             }
         }
     },
-    "friendDayPrivate": "How deep each rep went stays with whoever did it.",
+    "friendSetCamera": "{time}, camera",
+    "@friendSetCamera": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "friendSetHand": "{time}, by hand",
+    "@friendSetHand": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "friendSetMixed": "{time}, camera and {reps} by hand",
+    "@friendSetMixed": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "friendDayPrivate": "Friends only see the count. How long a set took, how hard it was and how deep each rep went stay with whoever did it.",
     "yesterday": "Yesterday",
     "friendRemoveDetail": "You both drop off each other’s board",
     "friendReportDetail": "They can’t find or add you again",
-    "shareFailed": "Couldn’t open the share sheet",
     "welcomeFirst": "Put your phone down.",
     "welcomeSecond": "It counts your push-ups.",
     "continueWithApple": "Continue with Apple",
@@ -2010,6 +2022,7 @@
     "backedUpNever": "Not backed up yet",
     "backupFailed": "Not backed up",
     "backupFailedHelp": "Your reps are safe on this phone. Check your connection.",
+    "backupTooLongHelp": "Your history is too long to back up. All of it is on this phone, and you can export a copy.",
     "backUpNow": "Back up now",
     "backingUp": "Backing up",
     "justNow": "Just now",

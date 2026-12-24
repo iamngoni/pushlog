@@ -13,15 +13,12 @@ import 'package:pushlog/core/configs/app_theme.dart';
 import 'package:pushlog/core/utils/format.dart';
 import 'package:pushlog/core/views/widgets/ledger_row.dart';
 import 'package:pushlog/core/views/widgets/lock_note.dart';
-import 'package:pushlog/core/views/widgets/stat_row.dart';
 import 'package:pushlog/history/views/widgets/day_total.dart';
 import 'package:pushlog/l10n/l10n.dart';
-import 'package:pushlog/live/views/widgets/effort_picker.dart';
 import 'package:pushlog/workout/models/data/day_log.dart';
 import 'package:pushlog/workout/models/data/workout_session.dart';
 
-/// A friend's day, set by set, with everything friends share and nothing
-/// they do not.
+/// A friend's day, set by set: when, how many, and how they were counted.
 class FriendDaySheet extends StatelessWidget {
   const FriendDaySheet({required this.log, super.key});
 
@@ -29,31 +26,18 @@ class FriendDaySheet extends StatelessWidget {
 
   String detailFor(BuildContext context, WorkoutSession session) {
     final l10n = context.l10n;
-    final length = session.duration;
-    final effort = session.effortScore;
-    return [
-      formatClock(context, session.date),
-      if (length != null && length > Duration.zero)
-        formatExactLength(length, l10n),
-      if (effort != null) EffortPicker.wordFor(effort, l10n),
-    ].join(', ');
+    final time = formatClock(context, session.date);
+    if (session.source == WorkoutSource.manual) return l10n.friendSetHand(time);
+    final byHand = session.repsByHand;
+    return byHand == 0
+        ? l10n.friendSetCamera(time)
+        : l10n.friendSetMixed(time, byHand);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.of(context);
     final l10n = context.l10n;
-    final each = log.timePerRep;
-    final stats = [
-      if (each != null)
-        (value: l10n.secondsLong(formatSeconds(each)), label: l10n.statEachRep),
-      if (log.heartRate != null)
-        (value: '${log.heartRate}', label: l10n.statHeartRate),
-      if (log.calories != null)
-        (value: '${log.calories}', label: l10n.statKcal),
-      if (each != null)
-        (value: '${log.repsByHand}', label: l10n.statAddedByHand),
-    ];
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         AppLayout.side,
@@ -73,10 +57,6 @@ class FriendDaySheet extends StatelessWidget {
               detail: detailFor(context, session),
               value: l10n.addByHandValue(session.reps),
             ),
-          if (stats.isNotEmpty) ...[
-            const SizedBox(height: 22),
-            StatRow(stats: stats),
-          ],
           const SizedBox(height: 18),
           LockNote(l10n.friendDayPrivate),
         ],

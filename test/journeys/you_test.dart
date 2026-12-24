@@ -283,4 +283,18 @@ void main() {
       ..sees('Backed up')
       ..sees('Just now');
   });
+
+  testWidgets('does not suggest trying again when that will not help', (
+    tester,
+  ) async {
+    final app = await openYou(tester);
+    app.server.mostSets = 10;
+    await app.press('Back up now');
+    app
+      ..sees('Not backed up')
+      ..sees(
+        'Your history is too long to back up. '
+        'All of it is on this phone, and you can export a copy.',
+      );
+  });
 }

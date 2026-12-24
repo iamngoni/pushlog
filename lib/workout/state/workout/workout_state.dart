@@ -59,7 +59,9 @@ class WorkoutLoaded extends WorkoutState {
   final WorkoutPreferences preferences;
   final DateTime? lastSyncedAt;
   final bool isSyncing;
-  final String? syncError;
+
+  /// Why the last backup did not go through, or null if it did.
+  final ApplicationError? syncError;
   final PendingUndo? pendingUndo;
 
   /// Carried so every save can pass them on. See [WorkoutSnapshot].
@@ -177,7 +179,7 @@ class WorkoutLoaded extends WorkoutState {
     WorkoutPreferences? preferences,
     DateTime? lastSyncedAt,
     bool? isSyncing,
-    String? Function()? syncError,
+    ApplicationError? Function()? syncError,
     PendingUndo? Function()? pendingUndo,
     List<String>? deletedSessionIds,
     DateTime? historyClearedAt,

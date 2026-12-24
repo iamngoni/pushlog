@@ -204,21 +204,35 @@ void main() {
       expect(phone.mergeWith(phone), phone);
     });
 
-    // What two phones agree on. Settings come from whichever saved last, and
-    // a tie between those is not worth an opinion.
-    ({Map<String, int> totals, Set<WorkoutSession> sets, Set<String> gone})
+    // What two phones agree on, whatever each has been told.
+    ({
+      Map<String, int> totals,
+      Set<WorkoutSession> sets,
+      Set<String> gone,
+      WorkoutPreferences settings,
+    })
     agreed(WorkoutSnapshot snapshot) => (
       totals: snapshot.dayTotals,
       sets: snapshot.sessions.toSet(),
       gone: snapshot.deletedSessionIds.toSet(),
+      settings: snapshot.preferences,
     );
 
     void expectSame(WorkoutSnapshot a, WorkoutSnapshot b) {
       expect(agreed(a).totals, agreed(b).totals);
       expect(agreed(a).sets, agreed(b).sets);
       expect(agreed(a).gone, agreed(b).gone);
+      expect(agreed(a).settings, agreed(b).settings);
       expect(a.historyClearedAt, b.historyClearedAt);
     }
+
+    Glados(any.snapshot).test('one with nothing on it has no say', (phone) {
+      // Not even when it was the last to save.
+      final untouched = WorkoutSnapshot(updatedAt: DateTime(2030));
+      expect(untouched.isEmpty, isTrue);
+      expectSame(phone.mergeWith(untouched), phone);
+      expectSame(untouched.mergeWith(phone), phone);
+    });
 
     Glados2(any.snapshot, any.snapshot).test(
       'two phones end up the same, whichever syncs first',
@@ -245,6 +259,70 @@ void main() {
         );
       },
     );
+
+    Glados2(any.snapshot, any.snapshot).test(
+      'each setting is the one chosen last, whoever saved last',
+      (phone, tablet) {
+        final kept = phone.mergeWith(tablet).preferences;
+        for (final name in WorkoutPreferences.names) {
+          final mine = phone.preferences.changedAt[name];
+          final theirs = tablet.preferences.changedAt[name];
+          final from =
+              theirs == null || (mine != null && !mine.isBefore(theirs))
+              ? phone.preferences
+              : tablet.preferences;
+          expect(kept.toJson()[name], from.toJson()[name], reason: name);
+          expect(kept.changedAt[name], from.changedAt[name], reason: name);
+        }
+      },
+    );
+
+    Glados2(any.olderSnapshot, any.olderSnapshot).test(
+      'anything from before that was noted is from the last save',
+      (earlier, other) {
+        final later = other.copyWith(
+          updatedAt: earlier.updatedAt!.add(const Duration(minutes: 1)),
+        );
+        final reps = {
+          for (final set in earlier.sessions) set.id: set.reps,
+          for (final set in later.sessions) set.id: set.reps,
+        };
+        for (final merged in [
+          earlier.mergeWith(later),
+          later.mergeWith(earlier),
+        ]) {
+          expect({for (final set in merged.sessions) set.id: set.reps}, reps);
+          expect(merged.preferences, later.preferences);
+        }
+      },
+    );
+
+    test('an app that cannot say when never undoes one that can', () {
+      final day = DateTime(2026, 12, 20, 7);
+      WorkoutSnapshot copy(int reps, {DateTime? changed}) => WorkoutSnapshot(
+        sessions: [
+          WorkoutSession(
+            id: 'set',
+            date: day,
+            reps: reps,
+            source: WorkoutSource.manual,
+            editedAt: changed,
+          ),
+        ],
+        preferences: WorkoutPreferences(
+          healthSyncEnabled: changed != null,
+          changedAt: {'healthSyncEnabled': ?changed},
+        ),
+        updatedAt: changed ?? DateTime(2027),
+      ).normalized();
+      final known = copy(12, changed: DateTime.utc(2026, 12, 21));
+      final older = copy(15);
+
+      for (final merged in [known.mergeWith(older), older.mergeWith(known)]) {
+        expect(merged.sessions.single.reps, 12);
+        expect(merged.preferences.healthSyncEnabled, isTrue);
+      }
+    });
 
     Glados2(any.snapshot, any.snapshot).test(
       'only what was deleted or cleared is missing, and it stays missing',

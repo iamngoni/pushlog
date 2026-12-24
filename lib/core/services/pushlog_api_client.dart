@@ -36,24 +36,45 @@ class PushlogApiException implements Exception {
   String toString() => message;
 }
 
+/// How long to wait for a connection, for an answer, and for more of an
+/// answer that has begun.
+const Duration apiPatience = Duration(seconds: 12);
+
+/// The slowest upload still worth waiting for, in bytes a second. Years of
+/// training are a megabyte or more, and phones in gym basements are slow.
+const int slowestUpload = 30000;
+
+/// Sends a request, for as long as something is moving.
+///
+/// A limit on the whole of it would mean that someone with a long history
+/// and a weak signal could never be backed up at all.
 Future<PushlogApiResponse> ioPushlogApiTransport({
   required String method,
   required Uri uri,
   required Map<String, String> headers,
   String? body,
+  Duration patience = apiPatience,
 }) async {
-  final client = HttpClient();
+  final client = HttpClient()..connectionTimeout = patience;
   try {
-    final request = await client.openUrl(method, uri);
+    final request = await client.openUrl(method, uri).timeout(patience);
     headers.forEach(request.headers.set);
-    if (body != null) request.write(body);
-    final response = await request.close();
+    final bytes = body == null ? const <int>[] : utf8.encode(body);
+    if (body != null) {
+      request
+        ..contentLength = bytes.length
+        ..add(bytes);
+    }
+    final sending = Duration(seconds: bytes.length ~/ slowestUpload);
+    final response = await request.close().timeout(patience + sending);
     return PushlogApiResponse(
       statusCode: response.statusCode,
-      body: await utf8.decoder.bind(response).join(),
+      body: await utf8.decoder.bind(response.timeout(patience)).join(),
     );
   } finally {
-    client.close();
+    // Whatever is still under way after giving up is dropped, so it cannot
+    // arrive after something newer.
+    client.close(force: true);
   }
 }
 
@@ -133,7 +154,7 @@ class PushlogApiClient {
         HttpHeaders.acceptHeader: 'application/json',
       },
       body: body == null ? null : jsonEncode(body),
-    ).timeout(const Duration(seconds: 12));
+    );
 
     var payload = <String, dynamic>{};
     if (response.body.trim().isNotEmpty) {

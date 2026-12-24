@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:pushlog/core/models/data/application_error.dart';
 import 'package:pushlog/core/services/reminder_service.dart';
 import 'package:pushlog/core/utils/calendar.dart';
+import 'package:pushlog/training/models/plan_draft.dart';
 import 'package:pushlog/workout/models/data/rep_mark.dart';
 import 'package:pushlog/workout/models/data/workout_preferences.dart';
 import 'package:pushlog/workout/models/data/workout_session.dart';
@@ -77,9 +78,14 @@ void main() {
   });
 
   group('LoadWorkoutDataEvent', () {
+    void stubPhone(WorkoutSnapshot snapshot) => when(
+      () => repository.loadFromPhone(),
+    ).thenAnswer((_) async => right(snapshot));
+
     blocTest<WorkoutBloc, WorkoutState>(
       'emits loading then loaded state built from the stored snapshot',
       build: () {
+        stubPhone(const WorkoutSnapshot());
         when(() => repository.loadSnapshot()).thenAnswer(
           (_) async => right(
             WorkoutSnapshot(
@@ -111,6 +117,7 @@ void main() {
     blocTest<WorkoutBloc, WorkoutState>(
       'emits error when the repository fails to load',
       build: () {
+        stubPhone(const WorkoutSnapshot());
         when(
           () => repository.loadSnapshot(),
         ).thenAnswer((_) async => left(storedError));
@@ -120,6 +127,36 @@ void main() {
       expect: () => [
         const WorkoutLoading(),
         WorkoutError(storedError),
+      ],
+    );
+
+    blocTest<WorkoutBloc, WorkoutState>(
+      'shows a plan that is on this phone before asking the server',
+      build: () {
+        final here = WorkoutSnapshot(
+          preferences: WorkoutPreferences(
+            trainingPlan: const PlanDraft(fullBest: 20).toPlan(today),
+          ),
+        );
+        stubPhone(here);
+        when(() => repository.loadSnapshot()).thenAnswer(
+          (_) async => right(
+            here.copyWith(sessions: [existingSession], lastSyncedAt: syncedAt),
+          ),
+        );
+        return buildBloc();
+      },
+      act: (bloc) => bloc.add(const LoadWorkoutDataEvent()),
+      expect: () => [
+        const WorkoutLoading(),
+        isA<WorkoutLoaded>()
+            .having((s) => s.sessions, 'sessions', isEmpty)
+            .having((s) => s.isSyncing, 'isSyncing', isTrue),
+        isA<WorkoutLoaded>()
+            .having((s) => s.sessions, 'sessions', [existingSession])
+            .having((s) => s.dayTotals, 'dayTotals', {todayKey: 10})
+            .having((s) => s.lastSyncedAt, 'lastSyncedAt', syncedAt)
+            .having((s) => s.isSyncing, 'isSyncing', isFalse),
       ],
     );
   });
@@ -189,7 +226,7 @@ void main() {
         isA<WorkoutLoaded>().having(
           (s) => s.syncError,
           'syncError',
-          storedError.message,
+          storedError,
         ),
       ],
     );
@@ -339,6 +376,26 @@ void main() {
     );
   });
 
+  blocTest<WorkoutBloc, WorkoutState>(
+    'a set counts for the day it was done, not the day it was saved',
+    setUp: stubSaveSuccess,
+    build: buildBloc,
+    seed: loadedState,
+    act: (bloc) => bloc.add(
+      SaveLiveSessionEvent(
+        reps: 12,
+        duration: const Duration(seconds: 40),
+        // Saved a few minutes later, on the other side of midnight.
+        endedAt: DateTime(2026, 12, 20, 23, 58),
+      ),
+    ),
+    verify: (bloc) {
+      final state = bloc.state as WorkoutLoaded;
+      expect(state.dayTotals, {'2026-12-20': 12});
+      expect(state.sessions.single.date, DateTime(2026, 12, 20, 23, 58));
+    },
+  );
+
   group('DeleteSessionEvent', () {
     blocTest<WorkoutBloc, WorkoutState>(
       'removes the session and its reps from the day total',
@@ -459,37 +516,49 @@ void main() {
       act: (bloc) => bloc.add(
         const UpdatePreferencesEvent(updatedPreferences),
       ),
-      expect: () => [
-        isA<WorkoutLoaded>().having(
-          (s) => s.preferences,
-          'preferences',
-          updatedPreferences,
-        ),
-        isA<WorkoutLoaded>().having(
-          (s) => s.lastSyncedAt,
-          'lastSyncedAt',
-          syncedAt,
-        ),
-      ],
-      verify: (_) {
+      verify: (bloc) {
+        final state = bloc.state as WorkoutLoaded;
+        final chosen = state.preferences;
+        expect(chosen.reminderHour, 6);
+        expect(chosen.reminderMinute, 45);
+        // And when that was, so that no other phone undoes it.
+        expect(chosen.changedAt.keys, WorkoutPreferences.reminderTime);
+        expect(chosen.changedAt['reminderHour']!.isBefore(today), isFalse);
+        expect(state.lastSyncedAt, syncedAt);
         final reminderSync = verify(
           () => reminderService.syncPreferences(
-            updatedPreferences,
+            chosen,
             dayTotals: captureAny(named: 'dayTotals'),
           ),
         )..called(1);
         expect(reminderSync.captured.single, isEmpty);
       },
     );
+
+    blocTest<WorkoutBloc, WorkoutState>(
+      'choosing what was already chosen is not a change',
+      setUp: stubSaveSuccess,
+      build: buildBloc,
+      seed: loadedState,
+      act: (bloc) =>
+          bloc.add(const UpdatePreferencesEvent(WorkoutPreferences())),
+      verify: (bloc) => expect(
+        (bloc.state as WorkoutLoaded).preferences.changedAt,
+        isEmpty,
+      ),
+    );
   });
 
   group('ResetWorkoutDataEvent', () {
+    final cleared = WorkoutSnapshot(historyClearedAt: today);
+
     blocTest<WorkoutBloc, WorkoutState>(
-      'emits loading then the empty snapshot state',
+      'is empty at once, and then lets the server know',
       build: () {
         when(
           () => repository.resetSnapshot(),
-        ).thenAnswer((_) async => right(const WorkoutSnapshot()));
+        ).thenAnswer((_) async => right(cleared));
+        stubSaveSuccess();
         return buildBloc();
       },
       seed: () => loadedState(
@@ -498,11 +567,20 @@ void main() {
       ),
       act: (bloc) => bloc.add(const ResetWorkoutDataEvent()),
       expect: () => [
-        const WorkoutLoading(),
         isA<WorkoutLoaded>()
             .having((s) => s.dayTotals, 'dayTotals', isEmpty)
-            .having((s) => s.sessions, 'sessions', isEmpty),
+            .having((s) => s.sessions, 'sessions', isEmpty)
+            .having((s) => s.lastSyncedAt, 'lastSyncedAt', isNull),
+        isA<WorkoutLoaded>()
+            .having((s) => s.sessions, 'sessions', isEmpty)
+            .having((s) => s.lastSyncedAt, 'lastSyncedAt', syncedAt),
       ],
+      verify: (_) {
+        final sent =
+            verify(() => repository.saveSnapshot(captureAny())).captured.single
+                as WorkoutSnapshot;
+        expect(sent.historyClearedAt, today);
+      },
     );
   });
 

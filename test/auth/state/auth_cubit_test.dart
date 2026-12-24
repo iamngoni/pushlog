@@ -10,6 +10,7 @@ import 'package:pushlog/auth/models/user_profile.dart';
 import 'package:pushlog/auth/services/auth_service.dart';
 import 'package:pushlog/auth/services/profile_service.dart';
 import 'package:pushlog/auth/state/auth_cubit.dart';
+import 'package:pushlog/core/services/competition_notification_service.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
 import 'package:pushlog/core/services/reminder_service.dart';
 import 'package:pushlog/platform/watch/watch_service.dart';
@@ -20,6 +21,9 @@ class _MockProfileService extends Mock implements ProfileService {}
 
 class _MockReminderService extends Mock implements ReminderService {}
 
+class _MockAlertService extends Mock
+    implements CompetitionNotificationService {}
+
 class _MockWatchService extends Mock implements WatchService {}
 
 class _MockUser extends Mock implements User {}
@@ -28,6 +32,7 @@ void main() {
   late AuthService authService;
   late ProfileService profileService;
   late ReminderService reminderService;
+  late CompetitionNotificationService alertService;
   late WatchService watchService;
   late User user;
 
@@ -39,6 +44,7 @@ void main() {
     authService = _MockAuthService();
     profileService = _MockProfileService();
     reminderService = _MockReminderService();
+    alertService = _MockAlertService();
     watchService = _MockWatchService();
     user = _MockUser();
 
@@ -52,6 +58,12 @@ void main() {
     when(() => user.displayName).thenReturn('Push Tester');
     when(() => user.photoURL).thenReturn(null);
     when(() => reminderService.cancelAllManaged()).thenAnswer((_) async {});
+    when(
+      () => alertService.syncForUser(
+        uid: any(named: 'uid'),
+        enabled: any(named: 'enabled'),
+      ),
+    ).thenAnswer((_) async => false);
     when(watchService.forget).thenAnswer((_) async {});
     when(profileService.forget).thenAnswer((_) async {});
     when(() => profileService.remembered(any())).thenReturn(null);
@@ -75,6 +87,7 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        alertService: alertService,
         watchService: watchService,
       );
     },
@@ -108,6 +121,7 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        alertService: alertService,
         watchService: watchService,
       );
     },
@@ -124,7 +138,7 @@ void main() {
   );
 
   blocTest<AuthCubit, AuthState>(
-    'signing out takes their day off the watch',
+    'signing out stops their alerts and takes their day off the watch',
     build: () {
       when(() => profileService.ensureProfileShell(any())).thenAnswer(
         (_) async {},
@@ -137,18 +151,53 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        alertService: alertService,
         watchService: watchService,
       );
     },
     wait: const Duration(milliseconds: 10),
     act: (cubit) => cubit.signOut(),
+    // The server only takes this phone off the list while it can tell who
+    // is asking.
     verify: (_) => verifyInOrder([
+      () => alertService.syncForUser(uid: 'uid-123', enabled: false),
       () => authService.signOut(),
       () => reminderService.cancelAllManaged(),
       () => profileService.forget(),
       () => watchService.forget(),
     ]),
   );
+
+  testWidgets('signing out does not wait long for a server out of reach', (
+    tester,
+  ) async {
+    when(
+      () => profileService.ensureProfileShell(any()),
+    ).thenAnswer((_) async {});
+    when(
+      () => profileService.watchProfile('uid-123'),
+    ).thenAnswer((_) => const Stream<UserProfile>.empty());
+    when(authService.signOut).thenAnswer((_) async {});
+    when(
+      () => alertService.syncForUser(uid: 'uid-123', enabled: false),
+    ).thenAnswer((_) => Completer<bool>().future);
+    final cubit = AuthCubit(
+      authService: authService,
+      profileService: profileService,
+      reminderService: reminderService,
+      alertService: alertService,
+      watchService: watchService,
+    );
+    addTearDown(cubit.close);
+
+    unawaited(cubit.signOut());
+    await tester.pump(AuthCubit.alertPatience ~/ 2);
+    verifyNever(authService.signOut);
+
+    await tester.pump(AuthCubit.alertPatience);
+    verify(authService.signOut).called(1);
+    verify(watchService.forget).called(1);
+  });
 
   group('someone who has been here before', () {
     const known = UserProfile(uid: 'uid-123', username: 'pushtester');
@@ -164,6 +213,7 @@ void main() {
       authService: authService,
       profileService: profileService,
       reminderService: reminderService,
+      alertService: alertService,
       watchService: watchService,
     );
 
@@ -217,6 +267,25 @@ void main() {
     );
 
     blocTest<AuthCubit, AuthState>(
+      'is told when they deleted the account on another phone',
+      build: () {
+        failWith(
+          const PushlogApiException(
+            statusCode: 401,
+            code: 'account_deleted',
+            message: 'This account has been deleted.',
+          ),
+        );
+        return build();
+      },
+      wait: const Duration(milliseconds: 10),
+      expect: () => const [
+        AuthAuthenticated(known),
+        AuthBlocked(message: 'This account has been deleted.'),
+      ],
+    );
+
+    blocTest<AuthCubit, AuthState>(
       'is asked for a name if the server has since lost it',
       build: () {
         when(() => profileService.watchProfile('uid-123')).thenAnswer(
@@ -264,6 +333,7 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        alertService: alertService,
         watchService: watchService,
       );
       addTearDown(cubit.close);
@@ -299,6 +369,7 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        alertService: alertService,
         watchService: watchService,
       );
       await pumpEventQueue();
@@ -340,6 +411,7 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        alertService: alertService,
         watchService: watchService,
       );
     },
@@ -371,6 +443,7 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        alertService: alertService,
         watchService: watchService,
       );
     },
@@ -398,6 +471,7 @@ void main() {
         authService: authService,
         profileService: profileService,
         reminderService: reminderService,
+        alertService: alertService,
         watchService: watchService,
       );
     },

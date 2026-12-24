@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
+import 'package:pushlog/core/utils/moments.dart';
 import 'package:pushlog/workout/models/data/workout_preferences.dart';
 import 'package:pushlog/workout/models/data/workout_session.dart';
 
@@ -57,6 +58,13 @@ class WorkoutSnapshot extends Equatable {
   final Map<String, int> dayTotals;
   final List<WorkoutSession> sessions;
   final WorkoutPreferences preferences;
+
+  /// When someone last added to the server's copy. A phone's own copy says so
+  /// too while the two are the same, and nothing once it has more to add.
+  ///
+  /// Whatever was changed since 1.3.0 has a time of its own, and this is for
+  /// the rest. Only an older app can still change those, and what it changed
+  /// is on the server. So of two copies the one that says nothing loses.
   final DateTime? updatedAt;
   final DateTime? lastSyncedAt;
 
@@ -102,12 +110,17 @@ class WorkoutSnapshot extends Equatable {
   /// form, except those that were deleted or cleared on one of them. Merging
   /// the same copies again changes nothing, so it is always safe to repeat.
   WorkoutSnapshot mergeWith(WorkoutSnapshot other) {
+    // A phone nothing has been done on yet has no say in anything.
+    if (isEmpty) return other;
+    if (other.isEmpty) return this;
+
     final deleted = {
       ...deletedSessionIds,
       ...other.deletedSessionIds,
     }.take(maximumDeletedIds).toList();
     final clearedAt = _latest(historyClearedAt, other.historyClearedAt);
     final gone = deleted.toSet();
+    final isLaterSave = isLater(updatedAt, other.updatedAt) ?? true;
 
     final sessionsById = <String, WorkoutSession>{};
     for (final session in sessions.followedBy(other.sessions)) {
@@ -115,16 +128,12 @@ class WorkoutSnapshot extends Equatable {
       if (clearedAt != null && !session.date.isAfter(clearedAt)) continue;
       sessionsById.update(
         session.id,
-        (existing) => existing.newerOf(session),
+        (existing) => existing.newerOf(session, isLaterSave: isLaterSave),
         ifAbsent: () => session,
       );
     }
     final mergedSessions = sessionsById.values.toList()
       ..sort((left, right) => right.date.compareTo(left.date));
-    final newestSnapshot = _isAfterOrSame(updatedAt, other.updatedAt)
-        ? this
-        : other;
-
     // The first versions kept a total per day and no sessions. With nothing
     // to rebuild those totals from, keep them as they are.
     final hasOnlyTotals = sessions.isEmpty && other.sessions.isEmpty;
@@ -134,7 +143,10 @@ class WorkoutSnapshot extends Equatable {
           ? {...other.dayTotals, ...dayTotals}
           : _totalsFromSessions(mergedSessions),
       sessions: mergedSessions,
-      preferences: newestSnapshot.preferences,
+      preferences: preferences.mergeWith(
+        other.preferences,
+        isLaterSave: isLaterSave,
+      ),
       updatedAt: _latest(updatedAt, other.updatedAt),
       lastSyncedAt: _latest(lastSyncedAt, other.lastSyncedAt),
       deletedSessionIds: deleted,
@@ -210,11 +222,5 @@ class WorkoutSnapshot extends Equatable {
     if (left == null) return right;
     if (right == null) return left;
     return left.isAfter(right) ? left : right;
-  }
-
-  static bool _isAfterOrSame(DateTime? left, DateTime? right) {
-    if (left == null) return right == null;
-    if (right == null) return true;
-    return left.isAfter(right) || left.isAtSameMomentAs(right);
   }
 }

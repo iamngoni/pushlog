@@ -7,6 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:pushlog/auth/models/user_profile.dart';
 import 'package:pushlog/auth/services/auth_service.dart';
 import 'package:pushlog/auth/services/profile_service.dart';
+import 'package:pushlog/core/services/competition_notification_service.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
 import 'package:pushlog/core/services/reminder_service.dart';
 import 'package:pushlog/platform/watch/watch_service.dart';
@@ -18,10 +19,12 @@ class AuthCubit extends Cubit<AuthState> {
     required AuthService authService,
     required ProfileService profileService,
     required ReminderService reminderService,
+    required CompetitionNotificationService alertService,
     required WatchService watchService,
   }) : _authService = authService,
        _profileService = profileService,
        _reminderService = reminderService,
+       _alertService = alertService,
        _watchService = watchService,
        super(const AuthLoading()) {
     unawaited(_initialize());
@@ -30,7 +33,12 @@ class AuthCubit extends Cubit<AuthState> {
   final AuthService _authService;
   final ProfileService _profileService;
   final ReminderService _reminderService;
+  final CompetitionNotificationService _alertService;
   final WatchService _watchService;
+
+  /// How long signing out waits for the server to stop their alerts. Someone
+  /// handing a phone back with a poor signal should not stand there for it.
+  static const Duration alertPatience = Duration(seconds: 6);
 
   StreamSubscription<User?>? _authSubscription;
   StreamSubscription<UserProfile>? _profileSubscription;
@@ -68,6 +76,14 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> signOut() async {
     emit(const AuthLoading());
+    // Before the server can no longer tell who is asking. Otherwise this
+    // phone goes on getting the alerts of someone who has left it.
+    final uid = _authService.currentUser?.uid;
+    if (uid != null) {
+      await _alertService
+          .syncForUser(uid: uid, enabled: false)
+          .timeout(alertPatience, onTimeout: () => false);
+    }
     await _authService.signOut();
     await _forgetThemOnThisPhone();
   }
@@ -229,6 +245,8 @@ class AuthCubit extends Cubit<AuthState> {
     }
 
     if (error is PushlogApiException) {
+      // From this phone or from another one they were signed in on.
+      if (error.code == 'account_deleted') return error.message;
       if (error.statusCode == 401) {
         return 'Session expired. Sign in again.';
       }

@@ -18,6 +18,7 @@ import 'package:pushlog/auth/views/pages/welcome_page.dart';
 import 'package:pushlog/friends/state/friends_cubit.dart';
 import 'package:pushlog/friends/views/pages/add_friend_page.dart';
 import 'package:pushlog/friends/views/pages/friend_page.dart';
+import 'package:pushlog/friends/views/widgets/friend_session_row.dart';
 import 'package:pushlog/live/models/count_request.dart';
 import 'package:pushlog/live/models/counting_step.dart';
 import 'package:pushlog/live/state/counting/counting_bloc.dart';
@@ -311,6 +312,16 @@ final List<Screen> pages = [
     'friend',
     () => FriendPage(friend: Demo.board().first),
     workout: () => Demo.workout(todays: Demo.partOfToday),
+  ),
+  Screen(
+    'friend-day',
+    () => FriendPage(friend: Demo.board().first),
+    workout: () => Demo.workout(todays: Demo.partOfToday),
+    then: (tester) async {
+      await reveal(tester, find.byType(FriendSessionRow).at(1));
+      await tester.tap(find.byType(FriendSessionRow).at(1));
+      await settle(tester);
+    },
   ),
   const Screen('friend-add', AddFriendPage.new, friends: Demo.friends),
   Screen(

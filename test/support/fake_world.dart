@@ -167,6 +167,7 @@ class FakeWorld {
           authService: AuthService(account, FakeGoogle()),
           profileService: profiles,
           reminderService: reminders,
+          alertService: alerts,
           watchService: watch,
         ),
       )

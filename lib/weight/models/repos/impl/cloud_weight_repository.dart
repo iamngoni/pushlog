@@ -16,6 +16,7 @@ class CloudWeightRepository implements WeightRepository {
 
   int _resetCount = 0;
   Future<void> _settingsWrites = Future.value();
+  Future<void> _entryWrites = Future.value();
 
   @override
   List<WeightEntry> get cachedEntries => local.loadEntries();
@@ -51,41 +52,65 @@ class CloudWeightRepository implements WeightRepository {
     WeightEntry entry,
   ) async {
     final isCurrent = _sessionGuard();
-    final existing = local.loadEntries();
-    final next = [
-      for (final item in existing)
-        if (item.recordedOn != entry.recordedOn) item,
-      entry.copyWith(dirty: true),
-    ]..sort((a, b) => a.recordedOn.compareTo(b.recordedOn));
-    await local.saveEntries(next);
+    final pending = entry.copyWith(dirty: true);
+    await local.saveEntries(
+      [
+        for (final item in local.loadEntries())
+          if (item.recordedOn != entry.recordedOn) item,
+        pending,
+      ]..sort((a, b) => a.recordedOn.compareTo(b.recordedOn)),
+    );
+    return _sendInTurn(pending, isCurrent);
+  }
+
+  /// One weigh-in at a time, in the order they were made. A day that is put
+  /// right straight away would otherwise be on its way twice at once, and
+  /// the wrong one could arrive last.
+  Future<Either<ApplicationError, WeightEntry>> _sendInTurn(
+    WeightEntry pending,
+    bool Function() isCurrent,
+  ) {
+    final result = _entryWrites.then((_) => _putEntry(pending, isCurrent));
+    _entryWrites = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<Either<ApplicationError, WeightEntry>> _putEntry(
+    WeightEntry pending,
+    bool Function() isCurrent,
+  ) async {
+    bool isPending(WeightEntry item) =>
+        item.dirty &&
+        item.recordedOn == pending.recordedOn &&
+        item.weightGrams == pending.weightGrams;
+    // Put right again since, or already sent. Either way there is nothing
+    // left of this one to send.
+    bool isSuperseded() => !isCurrent() || !local.loadEntries().any(isPending);
+    if (isSuperseded()) return Right(pending);
     try {
       await _flushReset();
-      if (!isCurrent()) return Right(entry.copyWith(dirty: true));
+      if (isSuperseded()) return Right(pending);
       final payload = await api.put(
         '/v1/weight/entries',
         body: {
-          'recordedOn': entry.recordedOn,
-          'weightGrams': entry.weightGrams,
+          'recordedOn': pending.recordedOn,
+          'weightGrams': pending.weightGrams,
         },
       );
-      final saved = entry.copyWith(
-        updatedAt: payload['updatedAt'] as String? ?? entry.updatedAt,
+      final saved = pending.copyWith(
+        updatedAt: payload['updatedAt'] as String? ?? pending.updatedAt,
         dirty: false,
       );
       if (!isCurrent()) return Right(saved);
-      // Re-read rather than reuse `next`: a pull may have written newer days
-      // while the put was in flight.
-      // A re-log of the same day during the put stays dirty.
-      bool isSaved(WeightEntry item) =>
-          item.recordedOn == saved.recordedOn &&
-          item.weightGrams == saved.weightGrams;
+      // Read again: a pull may have written newer days while the put was in
+      // flight. A re-log of the same day during the put stays dirty.
       await local.saveEntries([
-        for (final item in local.loadEntries()) isSaved(item) ? saved : item,
+        for (final item in local.loadEntries()) isPending(item) ? saved : item,
       ]);
       return Right(saved);
     } on Exception catch (error, stackTrace) {
       log('weight save stayed local', error: error, stackTrace: stackTrace);
-      return Right(entry.copyWith(dirty: true));
+      return Right(pending);
     }
   }
 
@@ -233,7 +258,7 @@ class CloudWeightRepository implements WeightRepository {
   ) async {
     for (final entry in entries.where((item) => item.dirty)) {
       if (!isCurrent()) return;
-      await saveEntry(entry);
+      await _sendInTurn(entry, isCurrent);
     }
   }
 

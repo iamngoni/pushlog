@@ -16,6 +16,14 @@ import '../../support/generators.dart';
 void main() {
   final at = DateTime(2026, 12, 23, 7);
 
+  /// What two phones keep of a set when [later] was saved after [earlier].
+  /// It must not matter which of them is asking.
+  WorkoutSession kept(WorkoutSession earlier, WorkoutSession later) {
+    final kept = earlier.newerOf(later, isLaterSave: false);
+    expect(later.newerOf(earlier, isLaterSave: true), kept);
+    return kept;
+  }
+
   test('a set from before depth was saved still says who counted it', () {
     final session = WorkoutSession(
       id: 'old',
@@ -41,9 +49,10 @@ void main() {
     final corrected = session
         .copyWith(isInHealth: false)
         .corrected(reps: 12, at: at);
-    expect(session.newerOf(corrected).reps, 12);
-    expect(session.newerOf(corrected).isInHealth, isTrue);
-    expect(corrected.newerOf(session).isInHealth, isTrue);
+    for (final both in [kept(session, corrected), kept(corrected, session)]) {
+      expect(both.reps, 12);
+      expect(both.isInHealth, isTrue);
+    }
   });
 
   test('an older version of the app cannot take the depths away', () {
@@ -60,9 +69,22 @@ void main() {
       reps: 1,
       source: WorkoutSource.live,
     );
-    expect(full.newerOf(without), full);
-    expect(without.newerOf(full), full);
+    expect(kept(full, without), full);
+    expect(kept(without, full), full);
   });
+
+  Glados2(any.session, any.intInRange(1, 80)).test(
+    'nor put a count right without it being known, or lose what still fits',
+    (session, reps) {
+      final corrected = session.copyWith(reps: reps, repMarks: const []);
+
+      final after = kept(session, corrected);
+      expect(after.reps, reps);
+      expect(after.repMarks, session.repMarks.take(reps));
+      // The same thing seen from before it was corrected.
+      expect(kept(corrected, session), session);
+    },
+  );
 
   Glados(any.session).test('there is exactly one mark for every rep', (
     session,
@@ -94,15 +116,12 @@ void main() {
         at: at.add(const Duration(minutes: 1)),
       );
       expect(a.marks, hasLength(first));
-      expect(a.newerOf(b), b);
-      expect(b.newerOf(a), b);
-      expect(session.newerOf(b), b);
-      expect(b.newerOf(session), b);
+      expect(kept(a, b), b);
+      expect(kept(b, a), b);
+      expect(kept(session, b), b);
+      expect(kept(b, session), b);
       // What was seen is kept. Only the end of the set changes.
-      final kept = first < session.repMarks.length
-          ? first
-          : session.repMarks.length;
-      expect(a.repMarks, session.repMarks.take(kept));
+      expect(a.repMarks, session.repMarks.take(first));
     },
   );
 }

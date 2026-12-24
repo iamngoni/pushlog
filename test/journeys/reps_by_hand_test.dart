@@ -7,6 +7,8 @@
 //  https://codecraftsolutions.co.za/
 //
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pushlog/core/configs/app_theme.dart';
@@ -155,6 +157,27 @@ void main() {
     app.server.isReachable = true;
     await app.press('You');
     await app.press('Back up now');
+    expect(app.repsToday, 36);
+  });
+
+  testWidgets('slow signal does not keep anyone from their training', (
+    tester,
+  ) async {
+    final app = await Journey.begin(
+      tester,
+      training: Demo.workout(todays: Demo.partOfToday),
+    );
+    final slow = app.server.holding = Completer<void>();
+    await app.open();
+    app.sees('32');
+    await slideTo(app, 4);
+    await app.press('Log 4 reps');
+    app.sees('36');
+    expect(app.repsToday, 32);
+
+    slow.complete();
+    await tester.rest();
+    app.sees('36');
     expect(app.repsToday, 36);
   });
 

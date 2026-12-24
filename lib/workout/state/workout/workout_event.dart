@@ -26,6 +26,9 @@ sealed class WorkoutEvent with _$WorkoutEvent {
     double? latestHeartRate,
     double? activeCalories,
 
+    /// When the set was done, which can be a while before it is saved.
+    DateTime? endedAt,
+
     /// How deep each rep went, in the order they were done.
     @Default([]) List<RepMark> repMarks,
   }) = SaveLiveSessionEvent;

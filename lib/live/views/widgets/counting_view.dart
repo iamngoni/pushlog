@@ -142,6 +142,7 @@ class _CountingViewState extends State<CountingView>
     final workout = context.read<WorkoutBloc>();
     final current = workout.state;
     if (current is! WorkoutLoaded || state.isSaving) return;
+    final endedAt = state.endedAt ?? DateTime.now();
     workout.add(
       SaveLiveSessionEvent(
         sessionId: state.sessionId,
@@ -152,6 +153,7 @@ class _CountingViewState extends State<CountingView>
         effortScore: state.effort,
         latestHeartRate: state.heartRate?.toDouble(),
         activeCalories: state.calories,
+        endedAt: endedAt,
         repMarks: state.marks,
       ),
     );
@@ -161,7 +163,7 @@ class _CountingViewState extends State<CountingView>
         UpdatePreferencesEvent(
           current.preferences.copyWith(
             trainingPlan: () => plan.withTest(
-              BestTest(date: DateTime.now(), reps: state.reps),
+              BestTest(date: endedAt, reps: state.reps),
             ),
           ),
         ),

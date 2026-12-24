@@ -146,13 +146,13 @@ return reset(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  load,TResult Function( int reps)?  addManualReps,TResult Function()?  undoLastEntry,TResult Function( int reps,  Duration duration,  String? sessionId,  Duration? avgRepDuration,  int manualAdjustments,  int? effortScore,  double? latestHeartRate,  double? activeCalories,  List<RepMark> repMarks)?  saveLiveSession,TResult Function( List<WorkoutSession> sessions)?  bringInSessions,TResult Function( String sessionId)?  deleteSession,TResult Function( String sessionId,  int reps)?  updateSessionReps,TResult Function( String sessionId)?  markSessionInHealth,TResult Function( WorkoutPreferences preferences)?  updatePreferences,TResult Function()?  sync,TResult Function()?  reset,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  load,TResult Function( int reps)?  addManualReps,TResult Function()?  undoLastEntry,TResult Function( int reps,  Duration duration,  String? sessionId,  Duration? avgRepDuration,  int manualAdjustments,  int? effortScore,  double? latestHeartRate,  double? activeCalories,  DateTime? endedAt,  List<RepMark> repMarks)?  saveLiveSession,TResult Function( List<WorkoutSession> sessions)?  bringInSessions,TResult Function( String sessionId)?  deleteSession,TResult Function( String sessionId,  int reps)?  updateSessionReps,TResult Function( String sessionId)?  markSessionInHealth,TResult Function( WorkoutPreferences preferences)?  updatePreferences,TResult Function()?  sync,TResult Function()?  reset,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case LoadWorkoutDataEvent() when load != null:
 return load();case AddManualRepsEvent() when addManualReps != null:
 return addManualReps(_that.reps);case UndoLastEntryEvent() when undoLastEntry != null:
 return undoLastEntry();case SaveLiveSessionEvent() when saveLiveSession != null:
-return saveLiveSession(_that.reps,_that.duration,_that.sessionId,_that.avgRepDuration,_that.manualAdjustments,_that.effortScore,_that.latestHeartRate,_that.activeCalories,_that.repMarks);case BringInSessionsEvent() when bringInSessions != null:
+return saveLiveSession(_that.reps,_that.duration,_that.sessionId,_that.avgRepDuration,_that.manualAdjustments,_that.effortScore,_that.latestHeartRate,_that.activeCalories,_that.endedAt,_that.repMarks);case BringInSessionsEvent() when bringInSessions != null:
 return bringInSessions(_that.sessions);case DeleteSessionEvent() when deleteSession != null:
 return deleteSession(_that.sessionId);case UpdateSessionRepsEvent() when updateSessionReps != null:
 return updateSessionReps(_that.sessionId,_that.reps);case MarkSessionInHealthEvent() when markSessionInHealth != null:
@@ -177,13 +177,13 @@ return reset();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  load,required TResult Function( int reps)  addManualReps,required TResult Function()  undoLastEntry,required TResult Function( int reps,  Duration duration,  String? sessionId,  Duration? avgRepDuration,  int manualAdjustments,  int? effortScore,  double? latestHeartRate,  double? activeCalories,  List<RepMark> repMarks)  saveLiveSession,required TResult Function( List<WorkoutSession> sessions)  bringInSessions,required TResult Function( String sessionId)  deleteSession,required TResult Function( String sessionId,  int reps)  updateSessionReps,required TResult Function( String sessionId)  markSessionInHealth,required TResult Function( WorkoutPreferences preferences)  updatePreferences,required TResult Function()  sync,required TResult Function()  reset,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  load,required TResult Function( int reps)  addManualReps,required TResult Function()  undoLastEntry,required TResult Function( int reps,  Duration duration,  String? sessionId,  Duration? avgRepDuration,  int manualAdjustments,  int? effortScore,  double? latestHeartRate,  double? activeCalories,  DateTime? endedAt,  List<RepMark> repMarks)  saveLiveSession,required TResult Function( List<WorkoutSession> sessions)  bringInSessions,required TResult Function( String sessionId)  deleteSession,required TResult Function( String sessionId,  int reps)  updateSessionReps,required TResult Function( String sessionId)  markSessionInHealth,required TResult Function( WorkoutPreferences preferences)  updatePreferences,required TResult Function()  sync,required TResult Function()  reset,}) {final _that = this;
 switch (_that) {
 case LoadWorkoutDataEvent():
 return load();case AddManualRepsEvent():
 return addManualReps(_that.reps);case UndoLastEntryEvent():
 return undoLastEntry();case SaveLiveSessionEvent():
-return saveLiveSession(_that.reps,_that.duration,_that.sessionId,_that.avgRepDuration,_that.manualAdjustments,_that.effortScore,_that.latestHeartRate,_that.activeCalories,_that.repMarks);case BringInSessionsEvent():
+return saveLiveSession(_that.reps,_that.duration,_that.sessionId,_that.avgRepDuration,_that.manualAdjustments,_that.effortScore,_that.latestHeartRate,_that.activeCalories,_that.endedAt,_that.repMarks);case BringInSessionsEvent():
 return bringInSessions(_that.sessions);case DeleteSessionEvent():
 return deleteSession(_that.sessionId);case UpdateSessionRepsEvent():
 return updateSessionReps(_that.sessionId,_that.reps);case MarkSessionInHealthEvent():
@@ -204,13 +204,13 @@ return reset();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  load,TResult? Function( int reps)?  addManualReps,TResult? Function()?  undoLastEntry,TResult? Function( int reps,  Duration duration,  String? sessionId,  Duration? avgRepDuration,  int manualAdjustments,  int? effortScore,  double? latestHeartRate,  double? activeCalories,  List<RepMark> repMarks)?  saveLiveSession,TResult? Function( List<WorkoutSession> sessions)?  bringInSessions,TResult? Function( String sessionId)?  deleteSession,TResult? Function( String sessionId,  int reps)?  updateSessionReps,TResult? Function( String sessionId)?  markSessionInHealth,TResult? Function( WorkoutPreferences preferences)?  updatePreferences,TResult? Function()?  sync,TResult? Function()?  reset,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  load,TResult? Function( int reps)?  addManualReps,TResult? Function()?  undoLastEntry,TResult? Function( int reps,  Duration duration,  String? sessionId,  Duration? avgRepDuration,  int manualAdjustments,  int? effortScore,  double? latestHeartRate,  double? activeCalories,  DateTime? endedAt,  List<RepMark> repMarks)?  saveLiveSession,TResult? Function( List<WorkoutSession> sessions)?  bringInSessions,TResult? Function( String sessionId)?  deleteSession,TResult? Function( String sessionId,  int reps)?  updateSessionReps,TResult? Function( String sessionId)?  markSessionInHealth,TResult? Function( WorkoutPreferences preferences)?  updatePreferences,TResult? Function()?  sync,TResult? Function()?  reset,}) {final _that = this;
 switch (_that) {
 case LoadWorkoutDataEvent() when load != null:
 return load();case AddManualRepsEvent() when addManualReps != null:
 return addManualReps(_that.reps);case UndoLastEntryEvent() when undoLastEntry != null:
 return undoLastEntry();case SaveLiveSessionEvent() when saveLiveSession != null:
-return saveLiveSession(_that.reps,_that.duration,_that.sessionId,_that.avgRepDuration,_that.manualAdjustments,_that.effortScore,_that.latestHeartRate,_that.activeCalories,_that.repMarks);case BringInSessionsEvent() when bringInSessions != null:
+return saveLiveSession(_that.reps,_that.duration,_that.sessionId,_that.avgRepDuration,_that.manualAdjustments,_that.effortScore,_that.latestHeartRate,_that.activeCalories,_that.endedAt,_that.repMarks);case BringInSessionsEvent() when bringInSessions != null:
 return bringInSessions(_that.sessions);case DeleteSessionEvent() when deleteSession != null:
 return deleteSession(_that.sessionId);case UpdateSessionRepsEvent() when updateSessionReps != null:
 return updateSessionReps(_that.sessionId,_that.reps);case MarkSessionInHealthEvent() when markSessionInHealth != null:
@@ -359,7 +359,7 @@ String toString() {
 
 
 class SaveLiveSessionEvent implements WorkoutEvent {
-  const SaveLiveSessionEvent({required this.reps, required this.duration, this.sessionId, this.avgRepDuration, this.manualAdjustments = 0, this.effortScore, this.latestHeartRate, this.activeCalories, final  List<RepMark> repMarks = const []}): _repMarks = repMarks;
+  const SaveLiveSessionEvent({required this.reps, required this.duration, this.sessionId, this.avgRepDuration, this.manualAdjustments = 0, this.effortScore, this.latestHeartRate, this.activeCalories, this.endedAt, final  List<RepMark> repMarks = const []}): _repMarks = repMarks;
   
 
  final  int reps;
@@ -370,6 +370,8 @@ class SaveLiveSessionEvent implements WorkoutEvent {
  final  int? effortScore;
  final  double? latestHeartRate;
  final  double? activeCalories;
+/// When the set was done, which can be a while before it is saved.
+ final  DateTime? endedAt;
 /// How deep each rep went, in the order they were done.
  final  List<RepMark> _repMarks;
 /// How deep each rep went, in the order they were done.
@@ -390,16 +392,16 @@ $SaveLiveSessionEventCopyWith<SaveLiveSessionEvent> get copyWith => _$SaveLiveSe
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SaveLiveSessionEvent&&(identical(other.reps, reps) || other.reps == reps)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.avgRepDuration, avgRepDuration) || other.avgRepDuration == avgRepDuration)&&(identical(other.manualAdjustments, manualAdjustments) || other.manualAdjustments == manualAdjustments)&&(identical(other.effortScore, effortScore) || other.effortScore == effortScore)&&(identical(other.latestHeartRate, latestHeartRate) || other.latestHeartRate == latestHeartRate)&&(identical(other.activeCalories, activeCalories) || other.activeCalories == activeCalories)&&const DeepCollectionEquality().equals(other._repMarks, _repMarks));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SaveLiveSessionEvent&&(identical(other.reps, reps) || other.reps == reps)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.avgRepDuration, avgRepDuration) || other.avgRepDuration == avgRepDuration)&&(identical(other.manualAdjustments, manualAdjustments) || other.manualAdjustments == manualAdjustments)&&(identical(other.effortScore, effortScore) || other.effortScore == effortScore)&&(identical(other.latestHeartRate, latestHeartRate) || other.latestHeartRate == latestHeartRate)&&(identical(other.activeCalories, activeCalories) || other.activeCalories == activeCalories)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other._repMarks, _repMarks));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,reps,duration,sessionId,avgRepDuration,manualAdjustments,effortScore,latestHeartRate,activeCalories,const DeepCollectionEquality().hash(_repMarks));
+int get hashCode => Object.hash(runtimeType,reps,duration,sessionId,avgRepDuration,manualAdjustments,effortScore,latestHeartRate,activeCalories,endedAt,const DeepCollectionEquality().hash(_repMarks));
 
 @override
 String toString() {
-  return 'WorkoutEvent.saveLiveSession(reps: $reps, duration: $duration, sessionId: $sessionId, avgRepDuration: $avgRepDuration, manualAdjustments: $manualAdjustments, effortScore: $effortScore, latestHeartRate: $latestHeartRate, activeCalories: $activeCalories, repMarks: $repMarks)';
+  return 'WorkoutEvent.saveLiveSession(reps: $reps, duration: $duration, sessionId: $sessionId, avgRepDuration: $avgRepDuration, manualAdjustments: $manualAdjustments, effortScore: $effortScore, latestHeartRate: $latestHeartRate, activeCalories: $activeCalories, endedAt: $endedAt, repMarks: $repMarks)';
 }
 
 
@@ -410,7 +412,7 @@ abstract mixin class $SaveLiveSessionEventCopyWith<$Res> implements $WorkoutEven
   factory $SaveLiveSessionEventCopyWith(SaveLiveSessionEvent value, $Res Function(SaveLiveSessionEvent) _then) = _$SaveLiveSessionEventCopyWithImpl;
 @useResult
 $Res call({
- int reps, Duration duration, String? sessionId, Duration? avgRepDuration, int manualAdjustments, int? effortScore, double? latestHeartRate, double? activeCalories, List<RepMark> repMarks
+ int reps, Duration duration, String? sessionId, Duration? avgRepDuration, int manualAdjustments, int? effortScore, double? latestHeartRate, double? activeCalories, DateTime? endedAt, List<RepMark> repMarks
 });
 
 
@@ -427,7 +429,7 @@ class _$SaveLiveSessionEventCopyWithImpl<$Res>
 
 /// Create a copy of WorkoutEvent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? reps = null,Object? duration = null,Object? sessionId = freezed,Object? avgRepDuration = freezed,Object? manualAdjustments = null,Object? effortScore = freezed,Object? latestHeartRate = freezed,Object? activeCalories = freezed,Object? repMarks = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? reps = null,Object? duration = null,Object? sessionId = freezed,Object? avgRepDuration = freezed,Object? manualAdjustments = null,Object? effortScore = freezed,Object? latestHeartRate = freezed,Object? activeCalories = freezed,Object? endedAt = freezed,Object? repMarks = null,}) {
   return _then(SaveLiveSessionEvent(
 reps: null == reps ? _self.reps : reps // ignore: cast_nullable_to_non_nullable
 as int,duration: null == duration ? _self.duration : duration // ignore: cast_nullable_to_non_nullable
@@ -437,7 +439,8 @@ as Duration?,manualAdjustments: null == manualAdjustments ? _self.manualAdjustme
 as int,effortScore: freezed == effortScore ? _self.effortScore : effortScore // ignore: cast_nullable_to_non_nullable
 as int?,latestHeartRate: freezed == latestHeartRate ? _self.latestHeartRate : latestHeartRate // ignore: cast_nullable_to_non_nullable
 as double?,activeCalories: freezed == activeCalories ? _self.activeCalories : activeCalories // ignore: cast_nullable_to_non_nullable
-as double?,repMarks: null == repMarks ? _self._repMarks : repMarks // ignore: cast_nullable_to_non_nullable
+as double?,endedAt: freezed == endedAt ? _self.endedAt : endedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,repMarks: null == repMarks ? _self._repMarks : repMarks // ignore: cast_nullable_to_non_nullable
 as List<RepMark>,
   ));
 }

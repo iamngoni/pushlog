@@ -14,6 +14,7 @@ import 'package:pushlog/training/models/plan_draft.dart';
 import 'package:pushlog/training/models/training_plan.dart';
 import 'package:pushlog/weight/models/data/weight_entry.dart';
 import 'package:pushlog/workout/models/data/rep_mark.dart';
+import 'package:pushlog/workout/models/data/workout_preferences.dart';
 import 'package:pushlog/workout/models/data/workout_session.dart';
 import 'package:pushlog/workout/models/data/workout_snapshot.dart';
 
@@ -138,6 +139,57 @@ extension PushlogAny on Any {
         ),
   );
 
+  /// When each setting was changed. Some of them never were.
+  Generator<Map<String, DateTime>> get settingTimes =>
+      listWithLength(
+        WorkoutPreferences.names.length,
+        combine2(
+          choose([true, false]),
+          moment,
+          (isKnown, at) => isKnown ? at.toUtc() : null,
+        ),
+      ).map((times) {
+        final changedAt = {
+          for (final (index, name) in WorkoutPreferences.names.indexed)
+            name: ?times[index],
+        };
+        // The hour and the minute are chosen together.
+        final [hour, minute] = WorkoutPreferences.reminderTime;
+        if (changedAt[hour] case final at?) {
+          changedAt[minute] = at;
+        } else {
+          changedAt.remove(minute);
+        }
+        return changedAt;
+      });
+
+  /// Everything someone can choose, with or without a plan, from before
+  /// anyone noted when that was or after.
+  Generator<WorkoutPreferences> get settings => combine5(
+    listWithLength(7, choose([true, false])),
+    intInRange(0, 24),
+    intInRange(0, 60),
+    choose([true, false]).bind(
+      (hasPlan) => hasPlan
+          ? testedPlan.map<TrainingPlan?>((plan) => plan)
+          : always(null),
+    ),
+    settingTimes,
+    (switches, hour, minute, plan, changedAt) => WorkoutPreferences(
+      remindersEnabled: switches[0],
+      reminderHour: hour,
+      reminderMinute: minute,
+      smartReminderCopyEnabled: switches[1],
+      streakRemindersEnabled: switches[2],
+      comebackRemindersEnabled: switches[3],
+      competitionNotificationsEnabled: switches[4],
+      healthSyncEnabled: switches[5],
+      watchEnabled: switches[6],
+      trainingPlan: plan,
+      changedAt: changedAt,
+    ),
+  );
+
   Generator<WeightEntry> get weighIn => combine2(
     day,
     intInRange(40000, 140000),
@@ -148,9 +200,65 @@ extension PushlogAny on Any {
     ),
   );
 
+  /// The settings on one phone, where some of them were changed. Like a
+  /// correction, each change is made at its own time.
+  Generator<WorkoutPreferences> get changedSettings => combine3(
+    intInRange(0, 6),
+    intInRange(0, 6),
+    intInRange(0, 6),
+    (hour, reminders, plan) {
+      DateTime at(int change) => DateTime.utc(2026, 12, 20, change);
+      return WorkoutPreferences(
+        reminderHour: hour == 0 ? 19 : hour,
+        remindersEnabled: reminders.isOdd,
+        trainingPlan: plan == 0
+            ? null
+            : PlanDraft(fullBest: 10 + plan).toPlan(DateTime(2026, 12)),
+        changedAt: {
+          if (hour > 0)
+            for (final name in WorkoutPreferences.reminderTime) name: at(hour),
+          if (reminders > 0) 'remindersEnabled': at(reminders),
+          if (plan > 0) 'trainingPlan': at(plan),
+        },
+      );
+    },
+  );
+
+  /// One phone's copy from an app before 1.3.0. Those never said when a
+  /// count was corrected or a setting changed.
+  Generator<WorkoutSnapshot> get olderSnapshot => combine4(
+    listWithLengthInRange(
+      0,
+      10,
+      combine2(
+        intInRange(0, 12),
+        intInRange(1, 40),
+        (id, reps) => WorkoutSession(
+          id: 'set-$id',
+          date: DateTime(2026, 12, 1 + id, 7),
+          reps: reps,
+          source: WorkoutSource.live,
+        ),
+      ),
+    ),
+    intInRange(0, 24),
+    choose([true, false]),
+    moment,
+    (sessions, hour, hasReminders, updatedAt) => WorkoutSnapshot(
+      sessions: {
+        for (final session in sessions) session.id: session,
+      }.values.toList(),
+      preferences: WorkoutPreferences(
+        reminderHour: hour,
+        remindersEnabled: hasReminders,
+      ),
+      updatedAt: updatedAt,
+    ).normalized(),
+  );
+
   /// One phone's copy of someone's training. Ids come from a small pool, so
   /// two of these often hold the same sets.
-  Generator<WorkoutSnapshot> get snapshot => combine4(
+  Generator<WorkoutSnapshot> get snapshot => combine5(
     listWithLengthInRange(
       0,
       10,
@@ -174,11 +282,13 @@ extension PushlogAny on Any {
     listWithLengthInRange(0, 4, intInRange(0, 12)),
     intInRange(0, 16),
     moment,
+    changedSettings,
     (
       sessions,
       deleted,
       cleared,
       updatedAt,
+      preferences,
     ) {
       final gone = {for (final id in deleted) 'set-$id'};
       final clearedAt = cleared < 12 ? null : DateTime(2026, 12, cleared, 12);
@@ -191,6 +301,7 @@ extension PushlogAny on Any {
                 (clearedAt == null || session.date.isAfter(clearedAt)))
               session,
         ],
+        preferences: preferences,
         updatedAt: updatedAt,
         deletedSessionIds: gone.toList(),
         historyClearedAt: clearedAt,

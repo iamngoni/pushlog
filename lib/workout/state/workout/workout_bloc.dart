@@ -9,6 +9,7 @@
 import 'dart:developer' as dev;
 
 import 'package:bloc/bloc.dart';
+import 'package:dartz/dartz.dart' show Either;
 import 'package:equatable/equatable.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
@@ -55,6 +56,19 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
   ) async {
     emit(const WorkoutLoading());
     try {
+      final phone = await _repository.loadFromPhone();
+      final here = phone.fold<WorkoutLoaded?>((_) => null, _stateFromSnapshot);
+      // Someone with a plan on this phone can start at once, however slow
+      // the signal is. Anyone else may have made theirs on another phone, so
+      // that has to be looked up before they are asked for one.
+      if (here != null && here.preferences.hasCompletedOnboarding) {
+        emit(here.copyWith(isSyncing: true));
+        final loading = _repository.loadSnapshot();
+        await _syncReminders(here.preferences, here.dayTotals);
+        await _takeIn(await loading, emit);
+        return;
+      }
+
       final result = await _repository.loadSnapshot();
       final loadedState = result.fold<WorkoutLoaded?>(
         (error) {
@@ -172,12 +186,13 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
     if (current.sessions.any((session) => session.id == event.sessionId)) {
       return;
     }
-    final now = DateTime.now();
-    final key = dayKeyOf(now);
+    // A set that ends just before midnight belongs to the day it was done.
+    final at = event.endedAt ?? DateTime.now();
+    final key = dayKeyOf(at);
 
     final session = WorkoutSession(
       id: event.sessionId ?? newId(),
-      date: now,
+      date: at,
       reps: event.reps,
       source: WorkoutSource.live,
       duration: event.duration,
@@ -377,7 +392,10 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
 
     final current = state as WorkoutLoaded;
     final updatedState = current.copyWith(
-      preferences: event.preferences,
+      preferences: event.preferences.chosenOver(
+        current.preferences,
+        at: DateTime.now(),
+      ),
       syncError: () => null,
     );
     emit(updatedState);
@@ -399,25 +417,19 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
     await _persist(emit);
   }
 
+  /// Clears what is here first. The server and every other phone hear about
+  /// it when there is signal.
   Future<void> _onResetWorkoutData(
     ResetWorkoutDataEvent event,
     Emitter<WorkoutState> emit,
   ) async {
-    emit(const WorkoutLoading());
     final result = await _repository.resetSnapshot();
-    final loadedState = result.fold<WorkoutLoaded?>(
-      (error) {
-        emit(WorkoutError(error));
-        return null;
+    await result.fold(
+      (error) async => emit(WorkoutError(error)),
+      (cleared) async {
+        emit(_stateFromSnapshot(cleared));
+        await _persist(emit);
       },
-      _stateFromSnapshot,
-    );
-    if (loadedState == null) return;
-
-    emit(loadedState);
-    await _syncReminders(
-      loadedState.preferences,
-      loadedState.dayTotals,
     );
   }
 
@@ -447,7 +459,6 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
       sessions: List<WorkoutSession>.from(state.sessions),
       preferences: state.preferences,
       lastSyncedAt: state.lastSyncedAt,
-      updatedAt: DateTime.now(),
       deletedSessionIds: state.deletedSessionIds,
       historyClearedAt: state.historyClearedAt,
     ).normalized();
@@ -458,54 +469,60 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
     ...state.deletedSessionIds,
   }.take(WorkoutSnapshot.maximumDeletedIds).toList();
 
-  /// Saves what is on screen now, then folds the result into whatever is on
-  /// screen by the time the save finishes.
-  ///
-  /// A save can take seconds on a poor connection, and another set may have
-  /// been logged meanwhile. Emitting the state from before the save would
-  /// take that set away again.
+  /// Saves what is on screen now, and takes in what comes back.
   Future<void> _persist(Emitter<WorkoutState> emit) async {
     final current = state;
     if (current is! WorkoutLoaded) return;
 
     final saving = _repository.saveSnapshot(_snapshotFromState(current));
     await _syncReminders(current.preferences, current.dayTotals);
-    final result = await saving;
+    await _takeIn(await saving, emit);
+  }
 
+  /// Folds the result of a backup into whatever is on screen by then.
+  ///
+  /// A backup can take a while on a poor connection, and another set may
+  /// have been logged meanwhile. Going back to how things were before it
+  /// would take that set away again.
+  Future<void> _takeIn(
+    Either<ApplicationError, WorkoutSnapshot> backup,
+    Emitter<WorkoutState> emit,
+  ) async {
     final latest = state;
     if (latest is! WorkoutLoaded) return;
-    result.fold(
-      (error) => emit(
-        latest.copyWith(
-          isSyncing: false,
-          syncError: () => error.message,
-        ),
+    await backup.fold(
+      (error) async => emit(
+        latest.copyWith(isSyncing: false, syncError: () => error),
       ),
-      (saved) => emit(
-        _withSessionsFrom(saved, latest).copyWith(
-          lastSyncedAt: saved.lastSyncedAt,
-          isSyncing: false,
-          syncError: () => null,
-        ),
-      ),
+      (saved) async {
+        final together = _broughtTogether(latest, saved);
+        emit(
+          together.copyWith(
+            lastSyncedAt: saved.lastSyncedAt,
+            isSyncing: false,
+            syncError: () => null,
+          ),
+        );
+        // Trained on another phone, or changed the plan there.
+        if (together != latest) {
+          await _syncReminders(together.preferences, together.dayTotals);
+        }
+      },
     );
   }
 
-  /// The first backup after starting without signal comes back with sets
-  /// logged on other devices. Everywhere else [saved] is what was sent, and
-  /// this changes nothing.
-  WorkoutLoaded _withSessionsFrom(WorkoutSnapshot saved, WorkoutLoaded state) {
-    final known = {
-      for (final session in state.sessions) session.id,
-      ...state.deletedSessionIds,
-    };
-    if (saved.sessions.every((session) => known.contains(session.id))) {
-      return state;
-    }
+  /// A backup can come back with more than was sent: whatever another phone
+  /// has added, changed, deleted or cleared since. When it does not, this
+  /// changes nothing.
+  ///
+  /// Settings are only kept over the ones in [saved] when they were changed
+  /// after it was sent. It has been compared with these already.
+  WorkoutLoaded _broughtTogether(WorkoutLoaded state, WorkoutSnapshot saved) {
     final merged = _snapshotFromState(state).mergeWith(saved);
     return state.copyWith(
       dayTotals: merged.dayTotals,
       sessions: merged.sessions,
+      preferences: merged.preferences,
       deletedSessionIds: merged.deletedSessionIds,
       historyClearedAt: merged.historyClearedAt,
     );

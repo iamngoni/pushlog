@@ -65,11 +65,6 @@ class _AccountGroupState extends State<AccountGroup> {
     );
     if (!isSure || !mounted) return;
     isSigningOut.value = true;
-    // This phone stops getting their alerts before it forgets who they are.
-    await getIt<CompetitionNotificationService>().syncForUser(
-      uid: widget.profile.uid,
-      enabled: false,
-    );
     await auth.signOut();
     if (mounted) isSigningOut.value = false;
   }

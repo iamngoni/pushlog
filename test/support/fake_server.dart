@@ -7,6 +7,7 @@
 //  https://codecraftsolutions.co.za/
 //
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,6 +18,8 @@ import 'package:pushlog/weight/models/data/weight_entry.dart';
 import 'package:pushlog/weight/models/data/weight_settings.dart';
 import 'package:pushlog/workout/models/data/workout_session.dart';
 import 'package:pushlog/workout/models/data/workout_snapshot.dart';
+
+import 'fake_snapshot_store.dart';
 
 typedef Answer = ({int status, Object? body});
 
@@ -51,20 +54,20 @@ class FakeServer {
   /// Calls it cannot answer today, such as `GET /v1/friends`.
   final Set<String> failing = {};
 
+  /// Set to hold every answer back until it completes.
+  Completer<void>? holding;
+
+  /// How many sets one person can have here.
+  int mostSets = 100000;
+
   /// What was asked of it, oldest first.
   final List<String> calls = [];
 
-  String? _snapshot;
+  final FakeSnapshotStore _store = FakeSnapshotStore();
 
-  WorkoutSnapshot? get snapshot => switch (_snapshot) {
-    final text? => WorkoutSnapshot.fromJson(
-      jsonDecode(text) as Map<String, dynamic>,
-    ),
-    null => null,
-  };
+  WorkoutSnapshot? get snapshot => _store.snapshot;
 
-  set snapshot(WorkoutSnapshot? value) =>
-      _snapshot = value == null ? null : jsonEncode(value.toJson());
+  set snapshot(WorkoutSnapshot? value) => _store.snapshot = value;
 
   Future<PushlogApiResponse> answer({
     required String method,
@@ -73,6 +76,7 @@ class FakeServer {
     String? body,
   }) async {
     if (!isReachable) throw const SocketException('No signal');
+    await holding?.future;
     calls.add('$method ${uri.path}');
     if (failing.contains(calls.last)) {
       return const PushlogApiResponse(statusCode: 503, body: '');
@@ -107,13 +111,13 @@ class FakeServer {
             for (final person in people)
               if (person.usernameLower!.contains(query['q']!) &&
                   !reported.contains(person.uid))
-                _seenByOthers(person),
+                _seenByStrangers(person),
           ],
         });
 
       case 'GET /v1/friends':
         return _ok({
-          'friends': [for (final uid in friends) _seenByOthers(_person(uid))],
+          'friends': [for (final uid in friends) _seenByFriends(_person(uid))],
         });
       case 'DELETE /v1/friends':
         friends.remove(sent['friendUid']);
@@ -124,7 +128,7 @@ class FakeServer {
           'requests': [
             for (final uid in waiting)
               {
-                ..._seenByOthers(_person(uid)),
+                ..._seenByStrangers(_person(uid)),
                 'createdAt': DateTime.now().toUtc().toIso8601String(),
               },
           ],
@@ -152,13 +156,17 @@ class FakeServer {
         return (status: 201, body: {'status': 'reported'});
 
       case 'GET /v1/workout-snapshot':
-        final stored = _snapshot;
-        return stored == null
-            ? _missing('snapshot_not_found')
-            : _ok({'snapshot': jsonDecode(stored)});
+        final stored = _store.read();
+        return stored == null ? _missing('snapshot_not_found') : _ok(stored);
       case 'PUT /v1/workout-snapshot':
-        _snapshot = jsonEncode(sent['snapshot']);
-        return _ok({'status': 'stored'});
+        final training = sent['snapshot'] as Map<String, dynamic>;
+        if ((training['sessions'] as List).length > mostSets) {
+          return _refused(413, 'snapshot_too_large', 'Too long to back up.');
+        }
+        final answer = _store.replace(sent);
+        return answer == null
+            ? _refused(409, 'snapshot_changed', 'Another device has saved.')
+            : _ok(answer);
 
       case 'GET /v1/weight/entries':
         return _ok({
@@ -201,7 +209,7 @@ class FakeServer {
 
       case 'DELETE /v1/account':
         isDeleted = true;
-        _snapshot = null;
+        snapshot = null;
         weighIns.clear();
         friends.clear();
         return _done;
@@ -235,7 +243,7 @@ class FakeServer {
       return _missing('friend_not_found');
     }
     return _ok({
-      'profile': _seenByOthers(_person(uid)),
+      'profile': _seenByFriends(_person(uid)),
       'dayTotals': known.dayTotals,
       'sessions': [
         for (final session in known.sessions) _sharedWithFriends(session),
@@ -246,10 +254,21 @@ class FakeServer {
   UserProfile _person(String uid) =>
       people.firstWhere((person) => person.uid == uid);
 
-  Map<String, dynamic> _seenByOthers(UserProfile person) =>
+  Map<String, dynamic> _seenByFriends(UserProfile person) =>
       person.toJson()..remove('email');
 
-  /// How deep each rep went is not among these.
+  /// A username and a photo, and nothing about how much they train.
+  Map<String, dynamic> _seenByStrangers(UserProfile person) => {
+    ..._seenByFriends(person),
+    'displayName': null,
+    'todayCount': 0,
+    'weekCount': 0,
+    'totalAllTime': 0,
+    'bestDay': 0,
+    'streak': 0,
+  };
+
+  /// The count and how it was made. Nothing else about a set gets out.
   Map<String, dynamic> _sharedWithFriends(WorkoutSession session) => {
     for (final MapEntry(:key, :value) in session.toJson().entries)
       if (const {
@@ -257,12 +276,7 @@ class FakeServer {
         'date',
         'reps',
         'source',
-        'duration',
-        'averageRepDuration',
         'manualAdjustments',
-        'effortScore',
-        'latestHeartRate',
-        'activeCalories',
       }.contains(key))
         key: value,
   };

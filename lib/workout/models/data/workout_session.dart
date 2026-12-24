@@ -7,6 +7,7 @@
 //
 
 import 'package:equatable/equatable.dart';
+import 'package:pushlog/core/utils/moments.dart';
 import 'package:pushlog/workout/models/data/rep_mark.dart';
 
 enum WorkoutSource {
@@ -124,26 +125,21 @@ class WorkoutSession extends Equatable {
 
   /// The copy to keep when two devices hold this same session.
   ///
-  /// The latest correction wins. When neither is newer, this one stays,
-  /// unless only the other still has its marks: an older version of the app
-  /// syncs a session without them. Once either copy is known to be in the
-  /// health app, so is the one that is kept.
-  WorkoutSession newerOf(WorkoutSession other) {
-    final kept = _laterOf(other);
-    return kept.isInHealth || (!isInHealth && !other.isInHealth)
-        ? kept
-        : kept.copyWith(isInHealth: true);
-  }
-
-  WorkoutSession _laterOf(WorkoutSession other) {
-    final mine = editedAt;
-    final theirs = other.editedAt;
-    if (mine != theirs) {
-      if (mine == null) return other;
-      if (theirs == null) return this;
-      return theirs.isAfter(mine) ? other : this;
-    }
-    return repMarks.isEmpty && other.repMarks.isNotEmpty ? other : this;
+  /// The latest correction wins. Versions before 1.3.0 do not say when they
+  /// corrected one, so without a time on either it is the copy from the
+  /// [isLaterSave]. They also lose the marks and forget what is in the health
+  /// app, and those are kept from whichever has them.
+  WorkoutSession newerOf(WorkoutSession other, {required bool isLaterSave}) {
+    final kept = isLater(editedAt, other.editedAt) ?? isLaterSave
+        ? this
+        : other;
+    final spare = identical(kept, this) ? other : this;
+    final marks = kept.repMarks.isEmpty && spare.repMarks.isNotEmpty
+        ? spare.repMarks.take(kept.reps).toList()
+        : null;
+    final isInHealth = kept.isInHealth || spare.isInHealth;
+    if (marks == null && isInHealth == kept.isInHealth) return kept;
+    return kept.copyWith(repMarks: marks, isInHealth: isInHealth);
   }
 
   /// The same session with its count put right.
@@ -152,7 +148,7 @@ class WorkoutSession extends Equatable {
         reps: reps,
         manualAdjustments: manualAdjustments + reps - this.reps,
         repMarks: repMarks.length > reps ? repMarks.sublist(0, reps) : null,
-        editedAt: at.toUtc(),
+        editedAt: momentAfter(editedAt, at: at.toUtc()),
       );
 
   Map<String, dynamic> toJson() => {

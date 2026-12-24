@@ -118,6 +118,7 @@ Future<void> configureInjection({required AppEnvironment environment}) async {
         authService: getIt<AuthService>(),
         profileService: getIt<ProfileService>(),
         reminderService: getIt<ReminderService>(),
+        alertService: getIt<CompetitionNotificationService>(),
         watchService: getIt<WatchService>(),
       ),
     )

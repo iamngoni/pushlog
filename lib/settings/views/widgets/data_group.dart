@@ -73,7 +73,8 @@ class DataGroup extends StatelessWidget {
     final theme = AppTheme.of(context);
     final l10n = context.l10n;
     final savedAt = state.lastSyncedAt;
-    final hasFailed = state.syncError?.isNotEmpty ?? false;
+    final failure = state.syncError;
+    final hasFailed = failure != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -85,7 +86,12 @@ class DataGroup extends StatelessWidget {
               ? l10n.backedUpNever
               : l10n.backedUp,
           detail: hasFailed
-              ? l10n.backupFailedHelp
+              ? switch (failure.code) {
+                  // Trying again will not help, so do not suggest it.
+                  'snapshot_too_large' ||
+                  'request_too_large' => l10n.backupTooLongHelp,
+                  _ => l10n.backupFailedHelp,
+                }
               : savedAt == null
               ? null
               : formatSince(context, savedAt),

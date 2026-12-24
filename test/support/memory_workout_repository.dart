@@ -20,6 +20,10 @@ class MemoryWorkoutRepository extends Fake implements WorkoutRepository {
   WorkoutSnapshot snapshot;
 
   @override
+  Future<Either<ApplicationError, WorkoutSnapshot>> loadFromPhone() async =>
+      Right(snapshot);
+
+  @override
   Future<Either<ApplicationError, WorkoutSnapshot>> loadSnapshot() async =>
       Right(snapshot);
 
