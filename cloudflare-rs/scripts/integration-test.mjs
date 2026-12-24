@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 
 const port = 8791;
 const baseUrl = `http://127.0.0.1:${port}`;
@@ -15,11 +15,41 @@ const stateDirectory = ".wrangler/integration-state";
 const config = join(stateDirectory, "wrangler.toml");
 const readinessTimeoutMs = 10 * 60 * 1000;
 
+/**
+ * Never blocks: while Node is held up it cannot notice Wrangler closing an
+ * idle connection, and the next request would go out on a dead one.
+ */
 function run(command, args) {
-  const result = spawnSync(command, args, { encoding: "utf8", stdio: "pipe" });
-  if (result.status !== 0) {
-    throw new Error(`${command} failed:\n${result.stdout}\n${result.stderr}`);
-  }
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.once("error", reject);
+    child.once("close", (status) => {
+      if (status === 0) resolve(stdout);
+      else reject(new Error(`${command} failed:\n${stdout}\n${stderr}`));
+    });
+  });
+}
+
+/** What the local database holds, for the tables no route reads back. */
+async function rows(sql) {
+  const output = await run("wrangler", [
+    "d1",
+    "execute",
+    "pushlog-integration",
+    "--local",
+    "--json",
+    "--persist-to",
+    stateDirectory,
+    "--config",
+    config,
+    "--command",
+    sql,
+  ]);
+  return JSON.parse(output)[0].results;
 }
 
 async function waitUntilReady(process) {
@@ -41,12 +71,20 @@ async function waitUntilReady(process) {
   );
 }
 
-function auth(uid) {
-  return { authorization: `Bearer test:${uid}` };
+/** The current time the way a token gives it. */
+function seconds() {
+  return Math.floor(Date.now() / 1000);
+}
+
+/** `issuedAt` is for a token that was not made just now. */
+function auth(uid, issuedAt) {
+  const token = issuedAt === undefined ? uid : `${uid}:${issuedAt}`;
+  return { authorization: `Bearer test:${token}` };
 }
 
 async function request(path, {
   uid,
+  issuedAt,
   method = "GET",
   body,
   headers = {},
@@ -55,7 +93,7 @@ async function request(path, {
   const response = await fetch(`${baseUrl}${path}`, {
     method,
     headers: {
-      ...(uid ? auth(uid) : {}),
+      ...(uid ? auth(uid, issuedAt) : {}),
       ...(body ? { "content-type": "application/json" } : {}),
       ...headers,
     },
@@ -73,6 +111,287 @@ async function request(path, {
     response,
     body: text ? JSON.parse(text) : null,
   };
+}
+
+const clientContext = { dayKey: "2026-08-06", weekKey: "2026-08-03" };
+
+function workoutSet(id, day, reps, extra = {}) {
+  return {
+    id,
+    date: `${day}T07:00:00.000`,
+    reps,
+    source: "live",
+    duration: 30_000_000,
+    averageRepDuration: null,
+    manualAdjustments: 0,
+    effortScore: null,
+    ...extra,
+  };
+}
+
+function workoutLog(sessions, extra = {}) {
+  const dayTotals = {};
+  for (const { date, reps } of sessions) {
+    const day = date.slice(0, 10);
+    dayTotals[day] = (dayTotals[day] ?? 0) + reps;
+  }
+  return {
+    dayTotals,
+    sessions,
+    preferences: {},
+    updatedAt: null,
+    lastSyncedAt: null,
+    ...extra,
+  };
+}
+
+/** Leaves `basedOn` out altogether when it is undefined, as older apps do. */
+function saveFor(uid, snapshot, basedOn, expectedStatus = 202) {
+  return request("/v1/workout-snapshot", {
+    uid,
+    method: "PUT",
+    body: { snapshot, basedOn, clientContext },
+    expectedStatus,
+  });
+}
+
+async function readFor(uid) {
+  const { body } = await request("/v1/workout-snapshot", { uid });
+  return { snapshot: body.snapshot, hash: body.meta.contentHash };
+}
+
+/** The tables worked out from a snapshot have to say the same as it does. */
+async function assertRowsMatch(uid) {
+  const { snapshot } = await readFor(uid);
+  const byId = (left, right) => (left.session_id < right.session_id ? -1 : 1);
+  assert.deepEqual(
+    await rows(
+      `SELECT sync_id, session_id, occurred_at, reps, source, duration_us
+       FROM workout_sessions WHERE uid = '${uid}' ORDER BY session_id`,
+    ),
+    snapshot.sessions.map((session) => ({
+      sync_id: "current",
+      session_id: session.id,
+      occurred_at: session.date,
+      reps: session.reps,
+      source: session.source,
+      duration_us: session.duration,
+    })).sort(byId),
+  );
+  assert.deepEqual(
+    await rows(
+      `SELECT sync_id, day_key, reps
+       FROM daily_scores WHERE uid = '${uid}' ORDER BY day_key`,
+    ),
+    Object.entries(snapshot.dayTotals).sort().map(([day, reps]) => ({
+      sync_id: "current",
+      day_key: day,
+      reps,
+    })),
+  );
+  const [stats] = await rows(
+    `SELECT total_all_time FROM friend_stats WHERE uid = '${uid}'`,
+  );
+  assert.equal(
+    stats.total_all_time,
+    Object.values(snapshot.dayTotals).reduce((total, reps) => total + reps, 0),
+  );
+}
+
+/** Neither phone may ever store over what the other has saved. */
+async function twoPhonesOnePerson() {
+  const morning = workoutSet("morning", "2026-08-05", 10);
+  const evening = workoutSet("evening", "2026-08-06", 12);
+
+  const first = await saveFor("dana", workoutLog([morning]), null);
+  assert.equal(first.body.status, "stored");
+  assert.equal((await readFor("dana")).hash, first.body.contentHash);
+
+  // The other phone looked before anything was there.
+  const blind = await saveFor("dana", workoutLog([evening]), null, 409);
+  assert.equal(blind.body.error.code, "snapshot_changed");
+  assert.deepEqual((await readFor("dana")).snapshot, workoutLog([morning]));
+
+  const both = workoutLog([evening, morning]);
+  const second = await saveFor("dana", both, first.body.contentHash);
+  // And the first one has been left open since.
+  await saveFor("dana", workoutLog([morning]), first.body.contentHash, 409);
+  assert.deepEqual((await readFor("dana")).snapshot, both);
+  await saveFor("dana", both, 7, 422);
+  await assertRowsMatch("dana");
+
+  // Both save in the same moment, built on the same copy.
+  const answers = await Promise.all(["left", "right", "third"].map(async (id) => {
+    const response = await fetch(`${baseUrl}/v1/workout-snapshot`, {
+      method: "PUT",
+      headers: { ...auth("dana"), "content-type": "application/json" },
+      body: JSON.stringify({
+        snapshot: workoutLog([workoutSet(id, "2026-08-07", 5), evening, morning]),
+        basedOn: second.body.contentHash,
+        clientContext,
+      }),
+    });
+    return { id, status: response.status, body: await response.json() };
+  }));
+  assert.deepEqual(answers.map(({ status }) => status).sort(), [202, 409, 409]);
+  const winner = answers.find(({ status }) => status === 202);
+  const kept = await readFor("dana");
+  assert.equal(kept.hash, winner.body.contentHash);
+  assert.deepEqual(
+    kept.snapshot.sessions.map(({ id }) => id),
+    [winner.id, "evening", "morning"],
+  );
+  await assertRowsMatch("dana");
+}
+
+/** 1.2.0 sends back everything it can read, and leaves out the rest. */
+async function anOlderAppAfterANewerOne() {
+  const kept = workoutSet("kept", "2026-08-05", 3, {
+    repMarks: [[93, 29], [91, 30], [88, 31]],
+    inHealth: true,
+  });
+  const corrected = workoutSet("corrected", "2026-08-06", 8, {
+    editedAt: "2026-08-06T09:00:00.000Z",
+  });
+  const preferences = {
+    reminderHour: 7,
+    trainingPlan: { createdAt: "2026-08-01T07:00:00.000", base: 20 },
+    changedAt: { trainingPlan: "2026-08-05T07:00:00.000Z" },
+  };
+  const { hash } = await readFor("dana");
+  const newer = await saveFor("dana", workoutLog([corrected, kept], {
+    preferences,
+    deletedSessionIds: ["mistake"],
+    historyClearedAt: "2026-08-02T12:00:00.000",
+  }), hash);
+
+  const logged = workoutSet("logged-on-old", "2026-08-06", 9);
+  await saveFor("dana", workoutLog([
+    logged,
+    workoutSet("corrected", "2026-08-06", 6),
+    workoutSet("kept", "2026-08-05", 3),
+    workoutSet("mistake", "2026-08-05", 50),
+    workoutSet("before-clearing", "2026-08-02", 40),
+  ], { preferences: { reminderHour: 6, trainingPlan: null } }), undefined);
+
+  assert.deepEqual(
+    (await readFor("dana")).snapshot,
+    workoutLog([logged, corrected, kept], {
+      preferences: { ...preferences, reminderHour: 6 },
+      deletedSessionIds: ["mistake"],
+      historyClearedAt: "2026-08-02T12:00:00.000",
+    }),
+  );
+  await assertRowsMatch("dana");
+  // The newer phone finds out before it stores anything over the older one.
+  await saveFor("dana", workoutLog([corrected, kept]), newer.body.contentHash, 409);
+}
+
+/** Years of training: every row the snapshot may take up in D1. */
+async function aVeryLongHistory() {
+  const history = (sets) => workoutLog(Array.from({ length: sets }, (_, index) => {
+    const day = new Date(Date.UTC(2023, 0, 1 + Math.floor(index / 4)));
+    return workoutSet(
+      `00000000000000000000000000${String(index).padStart(6, "0")}`,
+      day.toISOString().slice(0, 10),
+      20,
+      { repMarks: Array.from({ length: 20 }, (_, rep) => [80 + rep, 25 + rep]) },
+    );
+  }));
+  const long = history(4_800);
+  assert.ok(JSON.stringify(long).length > 1_750_000);
+  const { hash } = await readFor("dana");
+  const stored = await saveFor("dana", long, hash);
+  assert.deepEqual((await readFor("dana")).snapshot, long);
+  await assertRowsMatch("dana");
+
+  const tooLong = await saveFor("dana", history(5_600), stored.body.contentHash, 413);
+  assert.equal(tooLong.body.error.code, "snapshot_too_large");
+
+  // Taking most of it away again leaves nothing behind.
+  await saveFor("dana", history(2), stored.body.contentHash);
+  await assertRowsMatch("dana");
+}
+
+/** Nothing that was still signed in may bring back what was deleted. */
+async function aDeletedAccountStaysDeleted() {
+  const tables = ["users", "username_claims", "workout_snapshots", "workout_sessions",
+    "daily_scores", "friend_stats", "weight_entries", "weight_settings", "devices"];
+  const whatIsLeft = async () => {
+    const [counts] = await rows(`SELECT ${tables
+      .map((table) => `(SELECT COUNT(*) FROM ${table} WHERE uid = 'dana') AS ${table}`)
+      .join(", ")}`);
+    return tables.filter((table) => counts[table] > 0);
+  };
+  assert.deepEqual(await whatIsLeft(), tables.slice(0, 6));
+  // Got its token a while ago, and has not heard.
+  const otherPhone = { uid: "dana", issuedAt: seconds() - 600 };
+  await request("/v1/account", { uid: "dana", method: "DELETE", expectedStatus: 204 });
+
+  const history = workoutLog([workoutSet("old", "2026-08-06", 10)]);
+  for (const [method, path, body] of [
+    ["GET", "/v1/profile"],
+    ["PUT", "/v1/profile"],
+    ["PUT", "/v1/profile/username", { username: "dana" }],
+    ["PUT", "/v1/workout-snapshot", { snapshot: history, basedOn: null, clientContext }],
+    ["PUT", "/v1/workout-snapshot", { snapshot: history, clientContext }],
+    ["PUT", "/v1/weight/entries", { recordedOn: "2026-08-06", weightGrams: 70000 }],
+    ["PUT", "/v1/weight/settings", {
+      unit: "kg", goal: "maintain", shareProgress: true, shareLatestWeight: true,
+    }],
+    ["PUT", "/v1/devices", { token: "integration-device-token", platform: "ios" }],
+    ["GET", "/v1/friends"],
+    ["POST", "/v1/friend-requests", { receiverUid: "bob" }],
+    ["POST", "/v1/reports", { reportedUid: "bob", reason: "safety_concern" }],
+  ]) {
+    const refused = await request(path, { ...otherPhone, method, body, expectedStatus: 401 });
+    assert.equal(refused.body.error.code, "account_deleted", `${method} ${path}`);
+  }
+  assert.deepEqual(await whatIsLeft(), []);
+  // Asking again is fine, for a phone that never heard the first answer.
+  await request("/v1/account", { ...otherPhone, method: "DELETE", expectedStatus: 204 });
+
+  // An upload under way when the account goes, whichever gets there first.
+  for (let round = 1; round <= 8; round += 1) {
+    const signedIn = { uid: "dana", issuedAt: seconds() + round * 60 };
+    await request("/v1/profile", signedIn);
+    const upload = () => fetch(`${baseUrl}/v1/workout-snapshot`, {
+      method: "PUT",
+      headers: { ...auth("dana", signedIn.issuedAt), "content-type": "application/json" },
+      body: JSON.stringify({ snapshot: history, basedOn: null, clientContext }),
+    });
+    await Promise.all([
+      upload(),
+      request("/v1/account", { ...signedIn, method: "DELETE", expectedStatus: 204 }),
+      upload(),
+    ]);
+  }
+  assert.deepEqual(await whatIsLeft(), []);
+
+  // Anyone who signs in after that starts from nothing, and the other phone
+  // still cannot put the old history there.
+  const later = { uid: "dana", issuedAt: seconds() + 3_600 };
+  const startedOver = await request("/v1/profile", later);
+  assert.equal(startedOver.body.profile.username, null);
+  await request("/v1/workout-snapshot", {
+    ...otherPhone,
+    method: "PUT",
+    body: { snapshot: history, basedOn: null, clientContext },
+    expectedStatus: 401,
+  });
+  await request("/v1/workout-snapshot", { ...later, expectedStatus: 404 });
+
+  // It is remembered for a day, and no longer.
+  await rows(
+    `INSERT INTO deleted_accounts (uid, deleted_at)
+     VALUES ('yesterday', ${seconds() - 23 * 3_600}), ('long-ago', ${seconds() - 25 * 3_600})`,
+  );
+  const timer = await fetch(`${baseUrl}/cdn-cgi/handler/scheduled`);
+  assert.equal(timer.status, 200);
+  assert.deepEqual(
+    await rows("SELECT uid FROM deleted_accounts ORDER BY uid"),
+    [{ uid: "alice" }, { uid: "dana" }, { uid: "yesterday" }],
+  );
 }
 
 rmSync(stateDirectory, { force: true, recursive: true });
@@ -98,7 +417,7 @@ migrations_dir = "${join(projectDirectory, "migrations")}"
 [build]
 command = "cd ${projectDirectory} && ./scripts/install-worker-build.sh --release --features integration-test-auth"
 `);
-run("wrangler", [
+await run("wrangler", [
   "d1",
   "migrations",
   "apply",
@@ -131,9 +450,11 @@ try {
   await request("/v1/profile", { expectedStatus: 401 });
   await request("/health", { method: "POST", expectedStatus: 405 });
 
-  for (const uid of ["alice", "bob", "charlie"]) {
+  for (const uid of ["alice", "bob", "charlie", "dana"]) {
     const profile = await request("/v1/profile", { uid });
     assert.equal(profile.body.profile.uid, uid);
+    assert.equal(profile.body.profile.email, `${uid}@example.test`);
+    assert.ok(profile.body.profile.updatedAt);
     await request("/v1/profile/username", {
       uid,
       method: "PUT",
@@ -151,7 +472,7 @@ try {
   const oversizedBody = await request("/v1/profile/username", {
     uid: "alice",
     method: "PUT",
-    body: { username: "a".repeat(1_000_001) },
+    body: { username: "a".repeat(2_500_001) },
     expectedStatus: 413,
   });
   assert.equal(oversizedBody.body.error.code, "request_too_large");
@@ -175,6 +496,7 @@ try {
   });
   const incoming = await request("/v1/friend-requests?direction=incoming", { uid: "bob" });
   assert.deepEqual(incoming.body.requests.map((profile) => profile.uid), ["alice"]);
+  assert.ok(incoming.body.requests[0].createdAt);
   await request("/v1/friend-requests/accept", {
     uid: "bob",
     method: "POST",
@@ -299,17 +621,57 @@ try {
   });
   const friendActivity = await request("/v1/friends/bob", { uid: "alice" });
   assert.equal(friendActivity.body.profile.uid, "bob");
-  assert.equal(friendActivity.body.profile.email, undefined);
   assert.deepEqual(friendActivity.body.dayTotals, { "2026-08-06": 5 });
-  assert.equal(friendActivity.body.sessions[0].source, "live");
-  assert.equal(friendActivity.body.sessions[0].effortScore, 8);
-  assert.equal(friendActivity.body.sessions[0].latestHeartRate, 142.5);
-  assert.equal(friendActivity.body.sessions[0].activeCalories, 18.75);
-  // Friends see the count, never how deep or how fast each rep was.
-  assert.equal(friendActivity.body.sessions[0].repMarks, undefined);
+  // Friends see the count and how it was made, never what a body gave away.
+  assert.deepEqual(friendActivity.body.sessions, [{
+    id: "session-bob-1",
+    date: "2026-08-06T08:00:00.000Z",
+    reps: 5,
+    source: "live",
+    manualAdjustments: 2,
+  }]);
   const bobStored = await request("/v1/workout-snapshot", { uid: "bob" });
   assert.deepEqual(bobStored.body.snapshot.sessions[0].repMarks, bobSnapshot.sessions[0].repMarks);
   assert.equal(friendActivity.body.preferences, undefined);
+  // Bob has trained, has a name with Google and was here a moment ago. Friends
+  // get to know the first two, and nobody else any of it.
+  const bobToAStranger = {
+    uid: "bob",
+    displayName: null,
+    photoUrl: null,
+    username: "bob",
+    usernameLower: "bob",
+    todayCount: 0,
+    weekCount: 0,
+    totalAllTime: 0,
+    bestDay: 0,
+    streak: 0,
+  };
+  const trained = { weekCount: 5, totalAllTime: 5, bestDay: 5, streak: 1 };
+  const bobToAFriend = { ...bobToAStranger, displayName: "bob", todayCount: 5, ...trained };
+  assert.deepEqual(friendActivity.body.profile, bobToAFriend);
+  const board = await request("/v1/friends?dayKey=2026-08-06&weekKey=2026-08-03", {
+    uid: "alice",
+  });
+  assert.deepEqual(board.body.friends, [bobToAFriend]);
+  const strangers = await request("/v1/users/search?q=bo", { uid: "dana" });
+  assert.deepEqual(strangers.body.profiles, [bobToAStranger]);
+  await request("/v1/friend-requests", {
+    uid: "bob",
+    method: "POST",
+    body: { receiverUid: "dana" },
+    expectedStatus: 201,
+  });
+  const asked = await request("/v1/friend-requests?direction=incoming", { uid: "dana" });
+  const askedAt = asked.body.requests[0].createdAt;
+  assert.ok(Date.now() - Date.parse(askedAt) < 60_000, "when they asked, not when they joined");
+  assert.deepEqual(asked.body.requests, [{ ...bobToAStranger, createdAt: askedAt }]);
+  await request("/v1/friend-requests/decline", {
+    uid: "dana",
+    method: "POST",
+    body: { requesterUid: "bob" },
+    expectedStatus: 204,
+  });
   const hiddenFriendActivity = await request("/v1/friends/alice", {
     uid: "charlie",
     expectedStatus: 404,
@@ -325,6 +687,29 @@ try {
     },
     expectedStatus: 202,
   });
+  let bobNotifications;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    bobNotifications = await request("/v1/notifications", { uid: "bob" });
+    if (bobNotifications.body.notifications.length === 1) break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.equal(bobNotifications.body.notifications.length, 1);
+  const rankAwareCopy = [
+    bobNotifications.body.notifications[0].title,
+    bobNotifications.body.notifications[0].body,
+  ].join(" ");
+  assert.match(rankAwareCopy, /#2\b/, "actor should be second behind Charlie");
+  assert.match(rankAwareCopy, /#3\b/, "recipient should drop to third");
+  assert.match(rankAwareCopy, /8 reps\b/, "copy should retain the pairwise catch-up gap");
+  assert.doesNotMatch(rankAwareCopy, /first place|the lead|leader|top spot|crown/i);
+  await request("/v1/notifications", {
+    uid: "bob",
+    method: "POST",
+    body: {
+      notificationIds: [bobNotifications.body.notifications[0].notificationId],
+    },
+  });
+
   const unchanged = await request("/v1/workout-snapshot", {
     uid: "alice",
     method: "PUT",
@@ -364,15 +749,10 @@ try {
   });
   const corrected = await request("/v1/workout-snapshot", { uid: "alice" });
   assert.deepEqual(corrected.body.snapshot, correctedSnapshot);
-  await request("/v1/workout-snapshot", {
-    uid: "alice",
-    method: "PUT",
-    body: {
-      snapshot,
-      clientContext: { dayKey: "2026-08-06", weekKey: "2026-08-03" },
-    },
-    expectedStatus: 202,
-  });
+
+  await twoPhonesOnePerson();
+  await anOlderAppAfterANewerOne();
+  await aVeryLongHistory();
 
   const malformedSnapshot = await request("/v1/workout-snapshot", {
     uid: "alice",
@@ -382,30 +762,7 @@ try {
   });
   assert.equal(malformedSnapshot.body.error.code, "invalid_snapshot");
 
-  let bobNotifications;
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    bobNotifications = await request("/v1/notifications", { uid: "bob" });
-    if (bobNotifications.body.notifications.length === 1) break;
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-  assert.equal(bobNotifications.body.notifications.length, 1);
-  const rankAwareCopy = [
-    bobNotifications.body.notifications[0].title,
-    bobNotifications.body.notifications[0].body,
-  ].join(" ");
-  assert.match(rankAwareCopy, /#2\b/, "actor should be second behind Charlie");
-  assert.match(rankAwareCopy, /#3\b/, "recipient should drop to third");
-  assert.match(rankAwareCopy, /8 reps\b/, "copy should retain the pairwise catch-up gap");
-  assert.doesNotMatch(rankAwareCopy, /first place|the lead|leader|top spot|crown/i);
-  await request("/v1/notifications", {
-    uid: "bob",
-    method: "POST",
-    body: {
-      notificationIds: [bobNotifications.body.notifications[0].notificationId],
-    },
-  });
-
-  run("wrangler", [
+  await run("wrangler", [
     "d1",
     "execute",
     "pushlog-integration",
@@ -651,6 +1008,7 @@ try {
   });
   const weightAfterDelete = await request("/v1/weight/entries", { uid: "alice" });
   assert.deepEqual(weightAfterDelete.body.entries, []);
+  await aDeletedAccountStaysDeleted();
 
   console.log("Worker integration routes passed.");
 } catch (error) {

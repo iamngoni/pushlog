@@ -28,7 +28,8 @@ pub struct FirebaseAuthVerifier;
 /// Local-runtime verifier compiled only for the integration-test Worker build.
 ///
 /// Production builds cannot construct this verifier because its feature is
-/// disabled by default. Test credentials use `Bearer test:<uid>`.
+/// disabled by default. Test credentials use `Bearer test:<uid>`, with
+/// `:<seconds since 1970>` after it for a token that was made earlier.
 #[cfg(feature = "integration-test-auth")]
 pub struct IntegrationTestAuthVerifier;
 
@@ -95,6 +96,7 @@ impl AuthVerifier for FirebaseAuthVerifier {
 
         Ok(AuthenticatedUser::new(
             claims.sub,
+            claims.issued_at,
             claims.email,
             claims.name,
             claims.picture,
@@ -106,13 +108,21 @@ impl AuthVerifier for FirebaseAuthVerifier {
 impl AuthVerifier for IntegrationTestAuthVerifier {
     async fn verify(&self, request: &Request, _env: &Env) -> Result<AuthenticatedUser, ApiError> {
         let header = request.headers().get("authorization").ok().flatten();
-        let uid = bearer_token(header.as_deref())
+        let malformed = || map_verify_error(VerifyError::Malformed);
+        let credential = bearer_token(header.as_deref())
             .map_err(map_verify_error)?
             .strip_prefix("test:")
-            .filter(|uid| !uid.is_empty() && uid.len() <= 128)
-            .ok_or_else(|| map_verify_error(VerifyError::Malformed))?;
+            .ok_or_else(malformed)?;
+        let (uid, issued_at) = match credential.split_once(':') {
+            Some((uid, issued_at)) => (uid, issued_at.parse().map_err(|_| malformed())?),
+            None => (credential, chrono::Utc::now().timestamp()),
+        };
+        if uid.is_empty() || uid.len() > 128 {
+            return Err(malformed());
+        }
         Ok(AuthenticatedUser::new(
             uid.to_string(),
+            issued_at,
             Some(format!("{uid}@example.test")),
             Some(uid.to_string()),
             None,

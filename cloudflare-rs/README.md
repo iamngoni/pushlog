@@ -88,6 +88,59 @@ UID supplied in the request body — owns the operation.
 - `POST /v1/reports` (reports and immediately blocks the account)
 - `DELETE /v1/account`
 
+### Two phones and one history
+
+A person's training is stored whole, as the JSON their phone sent. Two phones
+can each have something the other has not seen, so a phone may only replace a
+copy it knows. `GET /v1/workout-snapshot` gives the copy a name in
+`meta.contentHash`, and `PUT` says in `basedOn` which one it was built on:
+
+- `"basedOn": "<contentHash>"` replaces that copy and no other.
+- `"basedOn": null` means there was nothing here, and only succeeds if that is
+  still so.
+- Anything else gets `409 snapshot_changed`. The app reads the new copy, brings
+  the two together and sends the result. All of the merging happens in the app,
+  in `WorkoutSnapshot.mergeWith`.
+
+What decides is when each thing was done, not which phone saved last. A
+corrected count has its own `editedAt`, a cleared history its
+`historyClearedAt`, and `preferences.changedAt` has the time of each setting by
+its name, so moving a reminder on one phone never undoes a plan made on the
+other.
+
+Apps from before 1.3.0 leave `basedOn` out. They are let through, and
+`src/older_app.rs` first puts back what such an app does not know about, such
+as the depth of each rep and which sets were deleted. It does nothing until a
+newer app has saved something.
+
+Those apps cannot say when they did anything, which leaves a gap for someone
+with an older app on one device and a newer one on another. A set deleted on the
+older one comes back from the newer one, and a setting that the newer one has
+changed can only be changed there again. Updating both closes it.
+
+A snapshot can be 1.9 MB, which is about 4,500 sets counted by camera. After
+that it is `413 snapshot_too_large`, and the app says that the history is only
+on the phone.
+
+### What other people see
+
+Friends get totals, and for each set its count, its time and how it was
+counted (`SHARED_SESSION_FIELDS` in `src/friends.rs`). Search and friend
+requests give a username and a photo, and nothing else (`PUBLIC_COLUMNS` in
+`src/profile.rs`). An email address, and when someone joined or last opened the
+app, are only ever sent to the person themselves. Weight has rules of its own,
+in `src/weight.rs`.
+
+### Deleted accounts
+
+`DELETE /v1/account` deletes the row in `users`, and everything else someone has
+goes with it. A token is good for an hour, so another phone can go on sending
+after that. `deleted_accounts` remembers the deletion for a day, and a token
+from before it gets `401 account_deleted` wherever it could bring something back.
+The app shows that as the account being deleted, and must not answer it by asking
+Firebase for a new token: for a moment there still is one to be had, because the
+app only deletes the sign-in once this has answered.
+
 ## Verification and deployment
 
 ```sh
@@ -99,6 +152,7 @@ cargo test --lib
 cargo build --target wasm32-unknown-unknown --release
 npm run test:coverage
 npm run test:integration
+# Always in this order. The Worker expects every table to be there.
 npm run db:migrate:staging
 npm run deploy:staging
 

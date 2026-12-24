@@ -15,6 +15,7 @@ mod friends;
 mod jwks;
 mod lead_change_copy;
 mod notifications;
+mod older_app;
 mod profile;
 mod push;
 mod safety;
@@ -63,10 +64,18 @@ pub async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) 
     #[cfg(feature = "console_error_panic_hook")]
     console_error_panic_hook::set_once();
     let _ = console_log::init_with_level(log::Level::Info);
+    if let Err(error) = forget_deleted_accounts(&env).await {
+        // The next run will do. Nobody should miss a reminder over it.
+        log::error!("forgetting deleted accounts failed: {error}");
+    }
     if let Err(error) = engagement::deliver_due_reminders(&env).await {
         log::error!("scheduled engagement reminder run failed: {error}");
         panic!("scheduled engagement reminder run failed: {error}");
     }
+}
+
+async fn forget_deleted_accounts(env: &Env) -> Result<()> {
+    profile::forget_deleted_accounts(&AppConfig::db(env)?).await
 }
 
 async fn route<A: AuthVerifier>(

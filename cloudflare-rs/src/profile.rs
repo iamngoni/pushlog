@@ -2,11 +2,12 @@
 //! claiming, and the leaderboard-joined profile projection that `friends`
 //! reuses for every friend/request listing.
 
+use chrono::Utc;
 use serde::Deserialize;
 use worker::d1::D1Type;
 use worker::{D1Database, Request};
 
-use crate::db::{now_iso, opt_text};
+use crate::db::{now_iso, opt_text, safe_integer_param};
 use crate::env::AuthenticatedUser;
 use crate::error::{json_body, ApiError, ApiResult};
 
@@ -19,7 +20,7 @@ pub struct ProfileRow {
     pub username: Option<String>,
     pub username_lower: Option<String>,
     pub created_at: Option<String>,
-    pub updated_at: String,
+    pub updated_at: Option<String>,
     pub today_count: Option<i64>,
     pub week_count: Option<i64>,
     pub total_all_time: Option<i64>,
@@ -39,6 +40,14 @@ const PROFILE_SELECT: &str = "SELECT
   FROM users u
   LEFT JOIN friend_stats fs ON fs.uid = u.uid";
 
+/// What anyone signed in may see of someone they are not friends with: the
+/// username they chose and their photo. How much they train, and the name
+/// that Google or Apple knows them by, are for their friends.
+pub(crate) const PUBLIC_COLUMNS: &str = "u.uid, u.photo_url, u.username, u.username_lower";
+
+/// How long a deleted account is remembered. No token lives as long.
+const REMEMBERED_DELETION_SECONDS: i64 = 24 * 60 * 60;
+
 pub(crate) async fn profile_row(db: &D1Database, uid: &str) -> ApiResult<Option<ProfileRow>> {
     let row = db
         .prepare(format!("{PROFILE_SELECT} WHERE u.uid = ?"))
@@ -48,11 +57,10 @@ pub(crate) async fn profile_row(db: &D1Database, uid: &str) -> ApiResult<Option<
     Ok(row)
 }
 
-/// Renders a stored row into the wire shape every profile-bearing endpoint
-/// returns. `include_email` is false for anything visible to someone other
-/// than the profile's owner (friends, search, friend requests).
-pub(crate) fn profile_json(row: &ProfileRow, include_email: bool) -> serde_json::Value {
-    let mut value = serde_json::json!({
+/// A profile as someone else gets to see it: a friend, someone searching, or
+/// someone with a friend request. What `row` was not given stays empty.
+pub(crate) fn profile_json(row: &ProfileRow) -> serde_json::Value {
+    serde_json::json!({
         "uid": row.uid,
         "displayName": row.display_name,
         "photoUrl": row.photo_url,
@@ -63,18 +71,26 @@ pub(crate) fn profile_json(row: &ProfileRow, include_email: bool) -> serde_json:
         "totalAllTime": row.total_all_time.unwrap_or(0),
         "bestDay": row.best_day.unwrap_or(0),
         "streak": row.streak.unwrap_or(0),
-        "createdAt": row.created_at,
-        "updatedAt": row.updated_at,
-    });
-    if include_email {
-        value["email"] = serde_json::json!(row.email);
-    }
+    })
+}
+
+/// A profile as its owner gets to see it. Nobody else is told how to reach
+/// them, or when they last opened the app, which is what `updatedAt` says.
+fn own_profile_json(row: &ProfileRow) -> serde_json::Value {
+    let mut value = profile_json(row);
+    value["email"] = serde_json::json!(row.email);
+    value["createdAt"] = serde_json::json!(row.created_at);
+    value["updatedAt"] = serde_json::json!(row.updated_at);
     value
 }
 
 /// Creates the caller's profile row if it does not exist yet, and refreshes
 /// display name / photo / email from the verified token on every call
 /// (username is untouched here — only `claim_username` changes it).
+///
+/// Refuses anyone whose account was deleted after their token was made.
+/// Everything else someone has belongs to this row, so nothing of theirs can
+/// come back without it.
 pub(crate) async fn ensure_profile(
     db: &D1Database,
     user: &AuthenticatedUser,
@@ -122,14 +138,19 @@ pub(crate) async fn ensure_profile(
         "INSERT INTO users (
           uid, email, display_name, photo_url, username, username_lower,
           private_json, public_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        )
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+        WHERE NOT EXISTS (
+          SELECT 1 FROM deleted_accounts WHERE uid = ?1 AND deleted_at >= ?11
+        )
         ON CONFLICT(uid) DO UPDATE SET
           email = excluded.email,
           display_name = excluded.display_name,
           photo_url = excluded.photo_url,
           private_json = excluded.private_json,
           public_json = excluded.public_json,
-          updated_at = excluded.updated_at",
+          updated_at = excluded.updated_at
+        RETURNING uid",
     )
     .bind_refs(&[
         D1Type::Text(user.uid()),
@@ -142,9 +163,11 @@ pub(crate) async fn ensure_profile(
         D1Type::Text(&public_json),
         D1Type::Text(&created_at),
         D1Type::Text(&now),
+        safe_integer_param(Some(user.issued_at())),
     ])?
-    .run()
-    .await?;
+    .first::<OwnerRow>(None)
+    .await?
+    .ok_or_else(account_deleted)?;
 
     profile_row(db, user.uid())
         .await?
@@ -156,7 +179,7 @@ pub async fn get_own_profile(
     user: &AuthenticatedUser,
 ) -> ApiResult<serde_json::Value> {
     let row = ensure_profile(db, user).await?;
-    Ok(serde_json::json!({"profile": profile_json(&row, true)}))
+    Ok(serde_json::json!({"profile": own_profile_json(&row)}))
 }
 
 struct Username {
@@ -301,7 +324,11 @@ pub async fn claim_username(
     let updated = profile_row(db, user.uid())
         .await?
         .ok_or_else(ApiError::internal)?;
-    Ok(serde_json::json!({"profile": profile_json(&updated, true)}))
+    Ok(serde_json::json!({"profile": own_profile_json(&updated)}))
+}
+
+fn account_deleted() -> ApiError {
+    ApiError::new(401, "account_deleted", "This account has been deleted.")
 }
 
 fn username_taken() -> ApiError {
@@ -348,7 +375,8 @@ pub async fn search_profiles(
     let upper_bound = format!("{}\u{f8ff}", query.as_str());
     let rows = db
         .prepare(format!(
-            "{PROFILE_SELECT}
+            "SELECT {PUBLIC_COLUMNS}
+             FROM users u
              WHERE u.uid <> ?
                AND u.username_lower >= ? AND u.username_lower < ?
                AND NOT EXISTS (
@@ -371,13 +399,36 @@ pub async fn search_profiles(
         .results::<ProfileRow>()?;
 
     Ok(serde_json::json!({
-        "profiles": rows.iter().map(|row| profile_json(row, false)).collect::<Vec<_>>(),
+        "profiles": rows.iter().map(profile_json).collect::<Vec<_>>(),
     }))
 }
 
+/// Deletes everything someone has, and remembers that they did.
 pub async fn delete_account_data(db: &D1Database, user: &AuthenticatedUser) -> ApiResult<()> {
-    db.prepare("DELETE FROM users WHERE uid = ?")
-        .bind_refs(&[D1Type::Text(user.uid())])?
+    // Whatever the two clocks say, the token that asked for this is from
+    // before it.
+    let deleted_at = Utc::now().timestamp().max(user.issued_at());
+    db.batch(vec![
+        db.prepare(
+            "INSERT INTO deleted_accounts (uid, deleted_at) VALUES (?, ?)
+             ON CONFLICT(uid) DO UPDATE SET deleted_at = excluded.deleted_at",
+        )
+        .bind_refs(&[
+            D1Type::Text(user.uid()),
+            safe_integer_param(Some(deleted_at)),
+        ])?,
+        db.prepare("DELETE FROM users WHERE uid = ?")
+            .bind_refs(&[D1Type::Text(user.uid())])?,
+    ])
+    .await?;
+    Ok(())
+}
+
+/// Forgets the accounts that no token could bring back any more.
+pub async fn forget_deleted_accounts(db: &D1Database) -> worker::Result<()> {
+    let cutoff = Utc::now().timestamp() - REMEMBERED_DELETION_SECONDS;
+    db.prepare("DELETE FROM deleted_accounts WHERE deleted_at < ?")
+        .bind_refs(&[safe_integer_param(Some(cutoff))])?
         .run()
         .await?;
     Ok(())
@@ -409,7 +460,7 @@ mod tests {
     }
 
     #[test]
-    fn profile_json_hides_email_unless_requested() {
+    fn only_the_owner_is_told_how_to_reach_them_and_when_they_were_here() {
         let row = ProfileRow {
             uid: "u1".into(),
             email: Some("u1@example.test".into()),
@@ -418,17 +469,24 @@ mod tests {
             username: Some("ana".into()),
             username_lower: Some("ana".into()),
             created_at: Some("2026-01-01T00:00:00.000Z".into()),
-            updated_at: "2026-01-01T00:00:00.000Z".into(),
+            updated_at: Some("2026-02-01T00:00:00.000Z".into()),
             today_count: None,
             week_count: None,
             total_all_time: None,
             best_day: None,
             streak: None,
         };
-        let without_email = profile_json(&row, false);
-        assert!(without_email.get("email").is_none());
-        let with_email = profile_json(&row, true);
-        assert_eq!(with_email["email"], "u1@example.test");
-        assert_eq!(with_email["todayCount"], 0);
+        let mut theirs = own_profile_json(&row);
+        assert_eq!(theirs["email"], "u1@example.test");
+        assert_eq!(theirs["createdAt"], "2026-01-01T00:00:00.000Z");
+        assert_eq!(theirs["updatedAt"], "2026-02-01T00:00:00.000Z");
+
+        let shown = profile_json(&row);
+        assert_eq!(shown["todayCount"], 0);
+        for private in ["email", "createdAt", "updatedAt"] {
+            assert!(shown.get(private).is_none(), "{private}");
+            theirs.as_object_mut().unwrap().remove(private);
+        }
+        assert_eq!(shown, theirs);
     }
 }
