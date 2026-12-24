@@ -52,6 +52,7 @@ class WorkoutLoaded extends WorkoutState {
     this.pendingUndo,
     this.deletedSessionIds = const [],
     this.historyClearedAt,
+    this.updatedAt,
   });
 
   final Map<String, int> dayTotals;
@@ -67,6 +68,7 @@ class WorkoutLoaded extends WorkoutState {
   /// Carried so every save can pass them on. See [WorkoutSnapshot].
   final List<String> deletedSessionIds;
   final DateTime? historyClearedAt;
+  final DateTime? updatedAt;
 
   int get todayCount => countOn(DateTime.now());
 
@@ -183,6 +185,7 @@ class WorkoutLoaded extends WorkoutState {
     PendingUndo? Function()? pendingUndo,
     List<String>? deletedSessionIds,
     DateTime? historyClearedAt,
+    DateTime? updatedAt,
   }) => WorkoutLoaded(
     dayTotals: dayTotals ?? this.dayTotals,
     sessions: sessions ?? this.sessions,
@@ -193,6 +196,7 @@ class WorkoutLoaded extends WorkoutState {
     pendingUndo: pendingUndo != null ? pendingUndo() : this.pendingUndo,
     deletedSessionIds: deletedSessionIds ?? this.deletedSessionIds,
     historyClearedAt: historyClearedAt ?? this.historyClearedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
   );
 
   @override
@@ -206,6 +210,7 @@ class WorkoutLoaded extends WorkoutState {
     pendingUndo,
     deletedSessionIds,
     historyClearedAt,
+    updatedAt,
   ];
 }
 

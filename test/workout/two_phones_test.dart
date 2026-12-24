@@ -313,6 +313,57 @@ void main() {
       expectEverywhere({'shared', 'set'});
     });
 
+    // Put right in a basement on the old version, and the phone updated
+    // overnight.
+    for (final (ending, train) in [
+      (
+        'opened again with signal',
+        () async {
+          phone.hasSignal = false;
+          await phone.open();
+          await phone.count('set');
+          phone.hasSignal = true;
+          await phone.open();
+        },
+      ),
+      (
+        'left open until there is signal',
+        () async {
+          phone.hasSignal = false;
+          await phone.open();
+          await phone.count('set');
+          phone.hasSignal = true;
+          await phone.backUp();
+        },
+      ),
+      (
+        'closed before it heard anything',
+        () async {
+          await phone.open(isSlow: true);
+          await phone.count('set');
+          await phone.open();
+        },
+      ),
+    ]) {
+      test('and what it never got to send, $ending', () async {
+        phone.close();
+        phone.disk['pushlog.snapshot.alex'] = jsonEncode(
+          older(DateTime(2026, 12, 21), reps: 15, plan: retested).toJson(),
+        );
+
+        await train();
+        expectEverywhere({'shared', 'set'});
+      });
+    }
+
+    test('and this phone is as recent as the server afterwards', () async {
+      saveElsewhere(older(DateTime.now(), reps: 15, plan: retested));
+      await phone.count('set');
+
+      expect(phone.screen.updatedAt, onServer().updatedAt);
+      expect((await phone.onDisk()).updatedAt, onServer().updatedAt);
+    });
+
     test('while what was changed here is not undone by it', () async {
       await phone.choose(
         (settings) => settings.copyWith(trainingPlan: () => retested),

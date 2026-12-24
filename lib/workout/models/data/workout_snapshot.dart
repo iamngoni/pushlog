@@ -59,12 +59,12 @@ class WorkoutSnapshot extends Equatable {
   final List<WorkoutSession> sessions;
   final WorkoutPreferences preferences;
 
-  /// When someone last added to the server's copy. A phone's own copy says so
-  /// too while the two are the same, and nothing once it has more to add.
+  /// How recent everything in here is that has no time of its own.
   ///
-  /// Whatever was changed since 1.3.0 has a time of its own, and this is for
-  /// the rest. Only an older app can still change those, and what it changed
-  /// is on the server. So of two copies the one that says nothing loses.
+  /// Whatever was changed since 1.3.0 has one, so this is about what an older
+  /// app did: when it last saved, here or on the phone it was on. A set saved
+  /// on this phone since makes none of that any newer, and only what goes to
+  /// the server says when that was.
   final DateTime? updatedAt;
   final DateTime? lastSyncedAt;
 

@@ -448,6 +448,7 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
       lastSyncedAt: normalized.lastSyncedAt,
       deletedSessionIds: normalized.deletedSessionIds,
       historyClearedAt: normalized.historyClearedAt,
+      updatedAt: normalized.updatedAt,
     );
   }
 
@@ -458,6 +459,7 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
       dayTotals: Map<String, int>.from(state.dayTotals),
       sessions: List<WorkoutSession>.from(state.sessions),
       preferences: state.preferences,
+      updatedAt: state.updatedAt,
       lastSyncedAt: state.lastSyncedAt,
       deletedSessionIds: state.deletedSessionIds,
       historyClearedAt: state.historyClearedAt,
@@ -525,6 +527,7 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutState> {
       preferences: merged.preferences,
       deletedSessionIds: merged.deletedSessionIds,
       historyClearedAt: merged.historyClearedAt,
+      updatedAt: merged.updatedAt,
     );
   }
 
