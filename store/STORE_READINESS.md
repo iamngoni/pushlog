@@ -36,10 +36,15 @@ production flavour to the empty legacy Worker.
 - The public deletion page provides a request route that does not require the
   app to be installed.
 - Deletion cascades through the Pushlog D1 profile, workout, friend, device,
-  and notification records before the Firebase sign-in account is deleted.
+  and notification records before the Firebase sign-in account is deleted. The
+  account identifier is kept for one day, so that another device that is still
+  signed in cannot put any of it back.
 - Camera frames are processed on-device, never saved or uploaded, and this is
   disclosed before the camera permission is requested. What is kept is the
-  depth and time of each counted rep. Accepted friends never receive those.
+  depth and time of each counted rep.
+- Accepted friends receive totals, and the count, time and source of each set.
+  Effort, heart rate, calories, length and depth stay with the person. People
+  who are not friends receive no training data at all.
 - Apple Health and Health Connect are optional, requested in context, and used
   to write a workout the user chose to save. During a set the Apple Watch app
   also reads heart rate and active energy, to show them.
