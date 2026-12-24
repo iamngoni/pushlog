@@ -169,6 +169,8 @@ class FakeWorld {
           reminderService: reminders,
           alertService: alerts,
           watchService: watch,
+          workoutRepository: getIt<WorkoutRepository>(),
+          weightRepository: getIt<WeightRepository>(),
         ),
       )
       ..registerFactory<FriendsCubit>(() => FriendsCubit(profiles))

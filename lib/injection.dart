@@ -120,6 +120,8 @@ Future<void> configureInjection({required AppEnvironment environment}) async {
         reminderService: getIt<ReminderService>(),
         alertService: getIt<CompetitionNotificationService>(),
         watchService: getIt<WatchService>(),
+        workoutRepository: getIt<WorkoutRepository>(),
+        weightRepository: getIt<WeightRepository>(),
       ),
     )
     // One for the whole app. The choice has to outlive any one screen.

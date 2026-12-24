@@ -20,6 +20,7 @@ import 'package:pushlog/platform/health/health_service.dart';
 import 'package:pushlog/settings/services/data_export.dart';
 import 'package:pushlog/weight/models/data/weight_settings.dart';
 import 'package:pushlog/weight/models/repos/abs/weight_repository.dart';
+import 'package:pushlog/workout/models/data/workout_snapshot.dart';
 import 'package:pushlog/workout/models/repos/abs/workout_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -33,6 +34,14 @@ void main() {
   setUpAll(loadFonts);
 
   final today = dayKeyOf(Demo.today);
+
+  /// Everything stored on the phone that names them.
+  Future<Iterable<String>> keptOfThem() async {
+    final phone = await SharedPreferences.getInstance();
+    return [
+      for (final key in phone.getKeys()) '$key ${phone.get(key)}',
+    ].where((line) => line.contains(Demo.me.uid));
+  }
 
   Future<Journey> openYou(
     WidgetTester tester, {
@@ -236,11 +245,81 @@ void main() {
     expect(app.account.person.timesConfirmed, 1);
     expect(app.watch.isForgotten, isTrue);
 
-    final phone = await SharedPreferences.getInstance();
-    final kept = [
-      for (final key in phone.getKeys()) '$key ${phone.get(key)}',
-    ].where((line) => line.contains(Demo.me.uid));
-    expect(kept, isEmpty);
+    expect(await keptOfThem(), isEmpty);
+  });
+
+  testWidgets('a deletion that was cut off can be finished', (tester) async {
+    final app = await openYou(tester);
+    // Signing in once more is the last thing that gets through.
+    app.account.person.callsLeft = 1;
+    await app.press('Delete my account');
+    await app.press('Delete my account');
+    app
+      ..sees('This account was deleted')
+      ..doesNotSee('Couldn’t finish deleting');
+    expect(app.server.isDeleted, isTrue);
+    expect(app.account.person.isDeleted, isFalse);
+
+    // The next day, still without a signal.
+    app.account.person.letAnHourPass();
+    await app.open();
+    app.sees('This account was deleted');
+    await app.press('Finish deleting');
+    app
+      ..sees('Couldn’t finish deleting')
+      ..sees('This account was deleted');
+    expect(await keptOfThem(), isNotEmpty);
+
+    await app.waitOutNotice();
+    app.account.person.callsLeft = null;
+    await app.press('Finish deleting');
+    app
+      ..sees('Continue with Google')
+      ..doesNotSee('Couldn’t finish deleting');
+    expect(app.server.isDeleted, isTrue);
+    expect(app.account.person.isDeleted, isTrue);
+    expect(await keptOfThem(), isEmpty);
+  });
+
+  testWidgets('deleted on another phone, someone else can still sign in', (
+    tester,
+  ) async {
+    final app = await openYou(tester);
+    app.server.deleteAccount();
+    await app.open();
+    app
+      ..sees('This account was deleted')
+      ..doesNotSee('Today');
+    await app.press('Sign out');
+    app.sees('Continue with Google');
+    expect(app.account.person.isDeleted, isFalse);
+    expect(await keptOfThem(), isEmpty);
+  });
+
+  testWidgets('finishing opens the account they have started since', (
+    tester,
+  ) async {
+    final app = await openYou(tester);
+    app.server.deleteAccount();
+    await app.open();
+    final settings = Demo.workout().preferences;
+    app.server.startAgain(
+      'alex_again',
+      WorkoutSnapshot(
+        sessions: [Demo.hand(Demo.now, 7)],
+        preferences: settings,
+      ).normalized(),
+    );
+    await app.press('Finish deleting');
+    app
+      ..sees('Nothing was deleted')
+      ..sees('Today')
+      ..doesNotSee('This account was deleted');
+    expect(app.repsToday, 7);
+    expect(app.server.snapshot!.sessions, hasLength(1));
+    await app.waitOutNotice();
+    await app.press('You');
+    app.sees('@alex_again');
   });
 
   testWidgets('thinking better of it at the last step deletes nothing', (
@@ -252,7 +331,7 @@ void main() {
     await app.press('Delete my account');
     app
       ..sees('@alexmoves')
-      ..doesNotSee('Your account wasn’t deleted');
+      ..doesNotSee('Couldn’t finish deleting');
     expect(app.server.isDeleted, isFalse);
     expect(app.account.person.isDeleted, isFalse);
     expect(app.repsToday, 32);
@@ -264,7 +343,7 @@ void main() {
     await app.press('Delete my account');
     await app.press('Delete my account');
     app
-      ..sees('Your account wasn’t deleted')
+      ..sees('Couldn’t finish deleting')
       ..sees('@alexmoves');
     expect(app.account.person.isDeleted, isFalse);
   });

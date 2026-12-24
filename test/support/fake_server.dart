@@ -19,6 +19,7 @@ import 'package:pushlog/weight/models/data/weight_settings.dart';
 import 'package:pushlog/workout/models/data/workout_session.dart';
 import 'package:pushlog/workout/models/data/workout_snapshot.dart';
 
+import 'fake_account.dart';
 import 'fake_snapshot_store.dart';
 
 typedef Answer = ({int status, Object? body});
@@ -49,7 +50,16 @@ class FakeServer {
   final List<FriendWeighIn> weightBoard = [];
 
   bool isReachable = true;
+
+  /// Set when it does what it is asked, and nobody hears back.
+  bool losesAnswers = false;
+
+  /// Whether their account is gone, with all that was in it.
   bool isDeleted = false;
+
+  /// The last token anyone had when it went. That one is turned away, and so
+  /// are all before it.
+  int _lastRefused = 0;
 
   /// Calls it cannot answer today, such as `GET /v1/friends`.
   final Set<String> failing = {};
@@ -86,20 +96,59 @@ class FakeServer {
         : jsonDecode(body) as Map<String, dynamic>;
     final reply = _route(
       '$method ${uri.path}',
+      token: int.parse(
+        headers[HttpHeaders.authorizationHeader]!.split('-').last,
+      ),
       query: uri.queryParameters,
       sent: sent,
     );
+    if (losesAnswers) throw const SocketException('The signal went');
     return PushlogApiResponse(
       statusCode: reply.status,
       body: reply.body == null ? '' : jsonEncode(reply.body),
     );
   }
 
+  /// Lets go of everything they have, as when they ask for it on any phone.
+  void deleteAccount() {
+    isDeleted = true;
+    _lastRefused = FakePerson.tokensGiven;
+    snapshot = null;
+    weighIns.clear();
+    weightSettings = const WeightSettings();
+    friends.clear();
+    me = UserProfile(uid: me.uid, email: me.email);
+  }
+
+  /// They sign in again after that on another phone, pick a name, and train.
+  void startAgain(String username, WorkoutSnapshot training) {
+    isDeleted = false;
+    me = UserProfile(
+      uid: me.uid,
+      email: me.email,
+      username: username,
+      usernameLower: username.toLowerCase(),
+    );
+    snapshot = training;
+  }
+
   Answer _route(
     String call, {
+    required int token,
     required Map<String, String> query,
     required Map<String, dynamic> sent,
   }) {
+    if (call != 'DELETE /v1/account') {
+      if (token <= _lastRefused) {
+        return _refused(
+          401,
+          'account_deleted',
+          'This account has been deleted.',
+        );
+      }
+      // Someone with a newer one is new here.
+      isDeleted = false;
+    }
     switch (call) {
       case 'GET /v1/profile' || 'PUT /v1/profile':
         return _ok({'profile': me.toJson()});
@@ -208,10 +257,7 @@ class FakeServer {
         return _done;
 
       case 'DELETE /v1/account':
-        isDeleted = true;
-        snapshot = null;
-        weighIns.clear();
-        friends.clear();
+        deleteAccount();
         return _done;
     }
     const friend = 'GET /v1/friends/';

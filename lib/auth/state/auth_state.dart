@@ -71,6 +71,12 @@ class AuthBlocked extends AuthState {
   List<Object?> get props => [message];
 }
 
+/// Signed in to an account that has been deleted, with something of it left
+/// to clear up.
+class AuthDeleted extends AuthState {
+  const AuthDeleted();
+}
+
 class AuthAuthenticated extends AuthState {
   const AuthAuthenticated(this.profile);
 

@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +16,16 @@ class AuthService {
   final GoogleSignIn _googleSignIn;
 
   bool _initialized = false;
+
+  /// Whether this is someone closing the window they were to sign in with.
+  /// That is an answer, not a fault.
+  static bool isBackingOut(Exception error) => switch (error) {
+    GoogleSignInException(:final code) =>
+      code == GoogleSignInExceptionCode.canceled,
+    FirebaseAuthException(:final code) =>
+      code == 'canceled' || code == 'web-context-canceled',
+    _ => false,
+  };
 
   User? get currentUser => _firebaseAuth.currentUser;
 
@@ -78,8 +90,19 @@ class AuthService {
 
   Future<void> signOut() async {
     await _firebaseAuth.signOut();
-    if (!kIsWeb) {
+    await _signOutOfGoogle();
+  }
+
+  /// So that Google asks which account it should be the next time.
+  ///
+  /// This fails on a phone without Google's services. By then they are signed
+  /// out of Pushlog, or their account is gone, and that has to stand.
+  Future<void> _signOutOfGoogle() async {
+    if (kIsWeb) return;
+    try {
       await _googleSignIn.signOut();
+    } on Exception catch (error, stackTrace) {
+      log('Google sign-out failed', error: error, stackTrace: stackTrace);
     }
   }
 
@@ -101,7 +124,10 @@ class AuthService {
             const Duration(minutes: 3)) {
       return;
     }
+    await _signInOnceMore(user);
+  }
 
+  Future<void> _signInOnceMore(User user) async {
     final providers = {for (final info in user.providerData) info.providerId};
     if (providers.contains(GoogleAuthProvider.PROVIDER_ID)) {
       await initialize();
@@ -116,6 +142,20 @@ class AuthService {
     }
   }
 
+  /// Whether there still is a sign-in to delete. Another phone may have been
+  /// first.
+  Future<bool> isStillThere() async {
+    try {
+      await _firebaseAuth.currentUser?.reload();
+      return _firebaseAuth.currentUser != null;
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'user-not-found') return false;
+      rethrow;
+    }
+  }
+
+  /// Deletes the sign-in, which leaves them signed out. Asks them to sign in
+  /// once more if Firebase wants that.
   Future<void> deleteCurrentUser() async {
     final user = _firebaseAuth.currentUser;
     if (user == null) {
@@ -125,9 +165,13 @@ class AuthService {
       );
     }
 
-    await user.delete();
-    if (!kIsWeb) {
-      await _googleSignIn.signOut();
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (error) {
+      if (error.code != 'requires-recent-login') rethrow;
+      await _signInOnceMore(user);
+      await user.delete();
     }
+    await _signOutOfGoogle();
   }
 }

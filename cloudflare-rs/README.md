@@ -145,9 +145,25 @@ in `src/weight.rs`.
 goes with it. A token is good for an hour, so another phone can go on sending
 after that. `deleted_accounts` remembers the deletion for a day, and a token
 from before it gets `401 account_deleted` wherever it could bring something back.
-The app shows that as the account being deleted, and must not answer it by asking
-Firebase for a new token: for a moment there still is one to be had, because the
-app only deletes the sign-in once this has answered.
+The app must not try again with a new token when it gets that: for a moment there
+still is one to be had, because the app only deletes the sign-in once this has
+answered.
+
+The signal can go in between those two, and before 1.3.0 the sign-in was often
+too old for Firebase to delete. An hour later that person looks new here, and a
+phone of theirs would send back all that they had deleted. So a phone that hears
+of the deletion makes a note of its own (`ProfileService.isDeleted`), whether it
+asked for it or was turned away. It then opens on a page with two ways on, and
+nothing it has goes up again:
+
+- Finish deleting. While there still is a sign-in, that asks for
+  `DELETE /v1/account` once more, for whatever another phone has sent since, and
+  then deletes the sign-in. An account with a username is not a leftover: someone
+  has picked that name since. Then nothing is deleted, and the phone opens it.
+- Sign out. That takes the old copy off the phone, so they can start again.
+
+A phone that is first started more than an hour later has heard nothing, and does
+send everything back.
 
 When someone asks for it by email, delete the sign-in in the Firebase console
 first, so that no new token can be made. Then run both of these against the live

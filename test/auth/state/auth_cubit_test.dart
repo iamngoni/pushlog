@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dartz/dartz.dart' show Right, unit;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pushlog/auth/models/account_deletion.dart';
 import 'package:pushlog/auth/models/user_profile.dart';
 import 'package:pushlog/auth/services/auth_service.dart';
 import 'package:pushlog/auth/services/profile_service.dart';
@@ -14,6 +16,8 @@ import 'package:pushlog/core/services/competition_notification_service.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
 import 'package:pushlog/core/services/reminder_service.dart';
 import 'package:pushlog/platform/watch/watch_service.dart';
+import 'package:pushlog/weight/models/repos/abs/weight_repository.dart';
+import 'package:pushlog/workout/models/repos/abs/workout_repository.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -26,6 +30,10 @@ class _MockAlertService extends Mock
 
 class _MockWatchService extends Mock implements WatchService {}
 
+class _MockWorkoutRepository extends Mock implements WorkoutRepository {}
+
+class _MockWeightRepository extends Mock implements WeightRepository {}
+
 class _MockUser extends Mock implements User {}
 
 void main() {
@@ -34,6 +42,8 @@ void main() {
   late ReminderService reminderService;
   late CompetitionNotificationService alertService;
   late WatchService watchService;
+  late WorkoutRepository workoutRepository;
+  late WeightRepository weightRepository;
   late User user;
 
   setUpAll(() {
@@ -46,6 +56,8 @@ void main() {
     reminderService = _MockReminderService();
     alertService = _MockAlertService();
     watchService = _MockWatchService();
+    workoutRepository = _MockWorkoutRepository();
+    weightRepository = _MockWeightRepository();
     user = _MockUser();
 
     when(() => authService.initialize()).thenAnswer((_) async {});
@@ -67,7 +79,15 @@ void main() {
     when(watchService.forget).thenAnswer((_) async {});
     when(profileService.forget).thenAnswer((_) async {});
     when(() => profileService.remembered(any())).thenReturn(null);
+    when(() => profileService.isDeleted(any())).thenReturn(false);
+    when(() => profileService.finishDeleting(any())).thenAnswer((_) async {});
     when(authService.confirmIdentity).thenAnswer((_) async {});
+    when(
+      () => workoutRepository.clearLocal(uid: any(named: 'uid')),
+    ).thenAnswer((_) async => const Right(unit));
+    when(
+      () => weightRepository.clearLocal(uid: any(named: 'uid')),
+    ).thenAnswer((_) async {});
   });
 
   blocTest<AuthCubit, AuthState>(
@@ -89,18 +109,25 @@ void main() {
         reminderService: reminderService,
         alertService: alertService,
         watchService: watchService,
+        workoutRepository: workoutRepository,
+        weightRepository: weightRepository,
       );
     },
     wait: const Duration(milliseconds: 10),
-    act: (cubit) => cubit.deleteAccount(),
+    act: (cubit) async =>
+        expect(await cubit.deleteAccount(), AccountDeletion.done),
     verify: (_) {
       verifyInOrder([
         () => authService.confirmIdentity(),
         () => profileService.deleteAccountData(uid: 'uid-123'),
         () => authService.deleteCurrentUser(),
+        () => alertService.syncForUser(uid: 'uid-123', enabled: false),
+        () => workoutRepository.clearLocal(uid: 'uid-123'),
+        () => weightRepository.clearLocal(uid: 'uid-123'),
         () => reminderService.cancelAllManaged(),
         () => profileService.forget(),
         () => watchService.forget(),
+        () => profileService.finishDeleting('uid-123'),
       ]);
     },
   );
@@ -123,16 +150,17 @@ void main() {
         reminderService: reminderService,
         alertService: alertService,
         watchService: watchService,
+        workoutRepository: workoutRepository,
+        weightRepository: weightRepository,
       );
     },
     wait: const Duration(milliseconds: 10),
-    act: (cubit) => expectLater(
-      cubit.deleteAccount(),
-      throwsA(isA<GoogleSignInException>()),
-    ),
+    act: (cubit) async =>
+        expect(await cubit.deleteAccount(), AccountDeletion.backedOut),
     verify: (_) {
       verifyNever(() => profileService.deleteAccountData(uid: 'uid-123'));
       verifyNever(() => authService.deleteCurrentUser());
+      verifyNever(() => workoutRepository.clearLocal(uid: 'uid-123'));
       verifyNever(() => watchService.forget());
     },
   );
@@ -153,6 +181,8 @@ void main() {
         reminderService: reminderService,
         alertService: alertService,
         watchService: watchService,
+        workoutRepository: workoutRepository,
+        weightRepository: weightRepository,
       );
     },
     wait: const Duration(milliseconds: 10),
@@ -187,6 +217,8 @@ void main() {
       reminderService: reminderService,
       alertService: alertService,
       watchService: watchService,
+      workoutRepository: workoutRepository,
+      weightRepository: weightRepository,
     );
     addTearDown(cubit.close);
 
@@ -215,6 +247,8 @@ void main() {
       reminderService: reminderService,
       alertService: alertService,
       watchService: watchService,
+      workoutRepository: workoutRepository,
+      weightRepository: weightRepository,
     );
 
     void failWith(Object error) => when(
@@ -269,20 +303,20 @@ void main() {
     blocTest<AuthCubit, AuthState>(
       'is told when they deleted the account on another phone',
       build: () {
-        failWith(
-          const PushlogApiException(
-            statusCode: 401,
-            code: 'account_deleted',
-            message: 'This account has been deleted.',
-          ),
-        );
+        when(() => profileService.ensureProfileShell(any())).thenAnswer((_) {
+          when(() => profileService.isDeleted('uid-123')).thenReturn(true);
+          return Future.error(
+            const PushlogApiException(
+              statusCode: 401,
+              code: 'account_deleted',
+              message: 'This account has been deleted.',
+            ),
+          );
+        });
         return build();
       },
       wait: const Duration(milliseconds: 10),
-      expect: () => const [
-        AuthAuthenticated(known),
-        AuthBlocked(message: 'This account has been deleted.'),
-      ],
+      expect: () => const [AuthAuthenticated(known), AuthDeleted()],
     );
 
     blocTest<AuthCubit, AuthState>(
@@ -335,6 +369,8 @@ void main() {
         reminderService: reminderService,
         alertService: alertService,
         watchService: watchService,
+        workoutRepository: workoutRepository,
+        weightRepository: weightRepository,
       );
       addTearDown(cubit.close);
       await pumpEventQueue();
@@ -371,6 +407,8 @@ void main() {
         reminderService: reminderService,
         alertService: alertService,
         watchService: watchService,
+        workoutRepository: workoutRepository,
+        weightRepository: weightRepository,
       );
       await pumpEventQueue();
       expect(cubit.state, isA<AuthAuthenticated>());
@@ -413,6 +451,8 @@ void main() {
         reminderService: reminderService,
         alertService: alertService,
         watchService: watchService,
+        workoutRepository: workoutRepository,
+        weightRepository: weightRepository,
       );
     },
     wait: const Duration(milliseconds: 10),
@@ -445,6 +485,8 @@ void main() {
         reminderService: reminderService,
         alertService: alertService,
         watchService: watchService,
+        workoutRepository: workoutRepository,
+        weightRepository: weightRepository,
       );
     },
     wait: const Duration(milliseconds: 10),
@@ -473,6 +515,8 @@ void main() {
         reminderService: reminderService,
         alertService: alertService,
         watchService: watchService,
+        workoutRepository: workoutRepository,
+        weightRepository: weightRepository,
       );
     },
     wait: const Duration(milliseconds: 10),

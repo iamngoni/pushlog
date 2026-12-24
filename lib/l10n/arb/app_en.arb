@@ -2064,8 +2064,14 @@
     "deleting": "Deleting",
     "deleteTitle": "Delete your account?",
     "deleteHelp": "Your username, friends, reps, weigh-ins and backup are deleted for good. You may be asked to sign in once more, to show it’s you.",
-    "deleteFailed": "Your account wasn’t deleted",
+    "deleteFailed": "Couldn’t finish deleting",
     "deleteFailedHelp": "Check your connection and try again.",
+    "deletedTitle": "This account was deleted",
+    "deletedHelp": "Your username, friends, reps and weigh-ins are gone from Pushlog.",
+    "deletedLeft": "This phone still has your sign-in and a copy of your training. Finish deleting to remove both, or sign out to remove only the copy. You may be asked to sign in once more.",
+    "finishDeleting": "Finish deleting",
+    "startedAgain": "Nothing was deleted",
+    "startedAgainHelp": "You’ve started again with this sign-in since. This is that account.",
     "appVersion": "Pushlog {version} ({build})",
     "@appVersion": {
         "placeholders": {

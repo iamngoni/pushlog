@@ -13,6 +13,7 @@ import 'package:pushlog/app/views/pages/loading_page.dart';
 import 'package:pushlog/app/views/widgets/signed_in_root.dart';
 import 'package:pushlog/auth/state/auth_cubit.dart';
 import 'package:pushlog/auth/views/pages/account_blocked_page.dart';
+import 'package:pushlog/auth/views/pages/account_deleted_page.dart';
 import 'package:pushlog/auth/views/pages/username_page.dart';
 import 'package:pushlog/auth/views/pages/welcome_page.dart';
 
@@ -32,6 +33,7 @@ class RootView extends StatelessWidget {
         AuthLoading() => const LoadingPage(),
         AuthSignedOut() => const WelcomePage(),
         AuthBlocked() => AccountBlockedPage(message: state.message),
+        AuthDeleted() => const AccountDeletedPage(),
         AuthNeedsUsername() => UsernamePage(state: state),
         AuthAuthenticated() => SignedInRoot(
           // A different account starts from nothing.

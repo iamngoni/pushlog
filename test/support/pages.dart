@@ -13,6 +13,7 @@ import 'package:pushlog/app/views/pages/home_page.dart';
 import 'package:pushlog/app/views/pages/load_failed_page.dart';
 import 'package:pushlog/auth/state/auth_cubit.dart';
 import 'package:pushlog/auth/views/pages/account_blocked_page.dart';
+import 'package:pushlog/auth/views/pages/account_deleted_page.dart';
 import 'package:pushlog/auth/views/pages/username_page.dart';
 import 'package:pushlog/auth/views/pages/welcome_page.dart';
 import 'package:pushlog/friends/state/friends_cubit.dart';
@@ -88,6 +89,7 @@ final List<Screen> pages = [
       message: 'Could not reach Pushlog. Check your connection and try again.',
     ),
   ),
+  const Screen('deleted', AccountDeletedPage.new, auth: AuthDeleted()),
   Screen('load-failed', () => LoadFailedPage(onRetry: () {})),
   const Screen('setup-1', PlanSetupPage.new, workout: fresh, then: pickBest),
   Screen(

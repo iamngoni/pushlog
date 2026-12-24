@@ -4,6 +4,7 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:pushlog/auth/models/account_deletion.dart';
 import 'package:pushlog/auth/models/user_profile.dart';
 import 'package:pushlog/auth/services/auth_service.dart';
 import 'package:pushlog/auth/services/profile_service.dart';
@@ -11,6 +12,8 @@ import 'package:pushlog/core/services/competition_notification_service.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
 import 'package:pushlog/core/services/reminder_service.dart';
 import 'package:pushlog/platform/watch/watch_service.dart';
+import 'package:pushlog/weight/models/repos/abs/weight_repository.dart';
+import 'package:pushlog/workout/models/repos/abs/workout_repository.dart';
 
 part 'auth_state.dart';
 
@@ -21,11 +24,15 @@ class AuthCubit extends Cubit<AuthState> {
     required ReminderService reminderService,
     required CompetitionNotificationService alertService,
     required WatchService watchService,
+    required WorkoutRepository workoutRepository,
+    required WeightRepository weightRepository,
   }) : _authService = authService,
        _profileService = profileService,
        _reminderService = reminderService,
        _alertService = alertService,
        _watchService = watchService,
+       _workoutRepository = workoutRepository,
+       _weightRepository = weightRepository,
        super(const AuthLoading()) {
     unawaited(_initialize());
   }
@@ -35,6 +42,8 @@ class AuthCubit extends Cubit<AuthState> {
   final ReminderService _reminderService;
   final CompetitionNotificationService _alertService;
   final WatchService _watchService;
+  final WorkoutRepository _workoutRepository;
+  final WeightRepository _weightRepository;
 
   /// How long signing out waits for the server to stop their alerts. Someone
   /// handing a phone back with a poor signal should not stand there for it.
@@ -85,23 +94,66 @@ class AuthCubit extends Cubit<AuthState> {
           .timeout(alertPatience, onTimeout: () => false);
     }
     await _authService.signOut();
-    await _forgetThemOnThisPhone();
+    if (uid != null && _profileService.isDeleted(uid)) {
+      // They may come back with the same sign-in, to start again.
+      await _clearThisPhone(uid);
+    } else {
+      await _forgetThemOnThisPhone();
+    }
   }
 
-  Future<void> deleteAccount() async {
+  /// Deletes what the server has of them, then their sign-in, and then what
+  /// is on this phone.
+  ///
+  /// When it is cut off after the first of those, they get to finish it: that
+  /// is [AuthDeleted], and this is what it asks for again.
+  Future<AccountDeletion> deleteAccount() async {
     final user = _authService.currentUser;
-    if (user == null) {
-      throw FirebaseAuthException(
-        code: 'no-current-user',
-        message: 'No signed-in account to delete.',
-      );
+    if (user == null) return AccountDeletion.failed;
+    final uid = user.uid;
+    final isFinishing = _profileService.isDeleted(uid);
+    try {
+      if (isFinishing && !await _authService.isStillThere()) {
+        // Another phone has finished it, and only this one is left to clear.
+        await _authService.signOut();
+      } else {
+        // Anything that can say no goes before anything that cannot be
+        // undone.
+        await _authService.confirmIdentity();
+        if (isFinishing && await _profileService.hasStartedAgain(user)) {
+          await _clearThisPhone(uid);
+          return AccountDeletion.startedAgain;
+        }
+        // Once more when finishing: another phone may have sent it something
+        // since. And before the sign-in, or there is nobody left to ask as.
+        await _profileService.deleteAccountData(uid: uid);
+        await _authService.deleteCurrentUser();
+      }
+    } on Exception catch (error) {
+      final isDeleted = _profileService.isDeleted(uid);
+      if (isDeleted) await _stopAtDeleted();
+      if (AuthService.isBackingOut(error)) return AccountDeletion.backedOut;
+      return isDeleted ? AccountDeletion.unfinished : AccountDeletion.failed;
     }
 
-    // Anything that can say no goes before anything that cannot be undone.
-    await _authService.confirmIdentity();
-    await _profileService.deleteAccountData(uid: user.uid);
-    await _authService.deleteCurrentUser();
+    await _alertService.syncForUser(uid: uid, enabled: false);
+    await _clearThisPhone(uid);
+    return AccountDeletion.done;
+  }
+
+  /// Nobody is to be reminded to train on an account that is gone.
+  Future<void> _stopAtDeleted() async {
+    if (isClosed || _authService.currentUser == null) return;
+    emit(const AuthDeleted());
+    await _reminderService.cancelAllManaged();
+  }
+
+  /// Takes all there is of a deleted account off this phone.
+  Future<void> _clearThisPhone(String uid) async {
+    await _workoutRepository.clearLocal(uid: uid);
+    await _weightRepository.clearLocal(uid: uid);
     await _forgetThemOnThisPhone();
+    await _profileService.finishDeleting(uid);
   }
 
   /// Only when they chose to leave. Being signed out for any other reason
@@ -187,6 +239,8 @@ class AuthCubit extends Cubit<AuthState> {
       return;
     }
 
+    if (_profileService.isDeleted(user.uid)) return _stopAtDeleted();
+
     // Someone who has been here before goes straight in. Their training is
     // on this phone, and there may be no signal where they do it.
     final remembered = _profileService.remembered(user.uid);
@@ -226,6 +280,11 @@ class AuthCubit extends Cubit<AuthState> {
   /// their own phone. Being turned away by it is.
   void _onProfileFailed(Object error, [StackTrace? _]) {
     if (isClosed) return;
+    final uid = _authService.currentUser?.uid;
+    if (uid != null && _profileService.isDeleted(uid)) {
+      unawaited(_stopAtDeleted());
+      return;
+    }
     final isRefused =
         error is PushlogApiException &&
         (error.statusCode == 401 || error.statusCode == 403);
@@ -245,8 +304,6 @@ class AuthCubit extends Cubit<AuthState> {
     }
 
     if (error is PushlogApiException) {
-      // From this phone or from another one they were signed in on.
-      if (error.code == 'account_deleted') return error.message;
       if (error.statusCode == 401) {
         return 'Session expired. Sign in again.';
       }

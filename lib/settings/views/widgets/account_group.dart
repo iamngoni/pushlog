@@ -9,24 +9,19 @@
 
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:pushlog/app/app_routes.dart';
+import 'package:pushlog/auth/models/account_deletion.dart';
 import 'package:pushlog/auth/models/user_profile.dart';
 import 'package:pushlog/auth/state/auth_cubit.dart';
 import 'package:pushlog/core/configs/app_theme.dart';
-import 'package:pushlog/core/services/competition_notification_service.dart';
 import 'package:pushlog/core/views/widgets/confirm_sheet.dart';
 import 'package:pushlog/core/views/widgets/ledger_row.dart';
 import 'package:pushlog/core/views/widgets/notice.dart';
 import 'package:pushlog/core/views/widgets/section_heading.dart';
-import 'package:pushlog/injection.dart';
 import 'package:pushlog/l10n/l10n.dart';
 import 'package:pushlog/settings/views/widgets/legal_sheet.dart';
-import 'package:pushlog/weight/models/repos/abs/weight_repository.dart';
-import 'package:pushlog/workout/models/repos/abs/workout_repository.dart';
 
 /// Who is signed in, and the ways out.
 class AccountGroup extends StatefulWidget {
@@ -72,7 +67,6 @@ class _AccountGroupState extends State<AccountGroup> {
   Future<void> deleteAccount() async {
     final l10n = context.l10n;
     final auth = context.read<AuthCubit>();
-    final uid = widget.profile.uid;
     final isSure = await ConfirmSheet.ask(
       context,
       title: l10n.deleteTitle,
@@ -81,37 +75,17 @@ class _AccountGroupState extends State<AccountGroup> {
     );
     if (!isSure || !mounted) return;
     isDeleting.value = true;
-    try {
-      await auth.deleteAccount();
-      // The server has let go of everything. So does this phone, whether or
-      // not this page is still on it.
-      await getIt<WorkoutRepository>().clearLocal(uid: uid);
-      await getIt<WeightRepository>().clearLocal(uid: uid);
-      await getIt<CompetitionNotificationService>().syncForUser(
-        uid: uid,
-        enabled: false,
-      );
-    } on GoogleSignInException catch (error) {
-      // Closing the sign-in window is an answer, not a fault.
-      if (error.code != GoogleSignInExceptionCode.canceled) refuse();
-    } on FirebaseAuthException catch (error) {
-      if (error.code != 'canceled' && error.code != 'web-context-canceled') {
-        refuse();
-      }
-    } on Exception {
-      refuse();
-    } finally {
-      if (mounted) isDeleting.value = false;
-    }
-  }
-
-  void refuse() {
+    final outcome = await auth.deleteAccount();
     if (!mounted) return;
-    Notice.problem(
-      context,
-      context.l10n.deleteFailed,
-      detail: context.l10n.deleteFailedHelp,
-    );
+    isDeleting.value = false;
+    // Cut off half way, they are on a page of its own by now.
+    if (outcome == AccountDeletion.failed) {
+      Notice.problem(
+        context,
+        l10n.deleteFailed,
+        detail: l10n.deleteFailedHelp,
+      );
+    }
   }
 
   @override

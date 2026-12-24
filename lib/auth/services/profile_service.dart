@@ -29,6 +29,7 @@ class ProfileService {
     : _storage = storage;
 
   static const String _storageKey = 'pushlog_profile';
+  static const String _deletedKey = 'pushlog_deleted';
 
   final PushlogApiClient _api;
   final StorageService _storage;
@@ -71,8 +72,13 @@ class ProfileService {
   });
 
   Future<void> ensureProfileShell(User user) async {
-    final response = await _api.put('/v1/profile');
-    _cacheProfile(_profileFromResponse(response));
+    try {
+      final response = await _api.put('/v1/profile');
+      _cacheProfile(_profileFromResponse(response));
+    } on PushlogApiException catch (error) {
+      if (error.code == 'account_deleted') await _rememberDeleted(user.uid);
+      rethrow;
+    }
   }
 
   Future<UsernameClaimResult> claimUsername({
@@ -245,8 +251,37 @@ class ProfileService {
     );
   }
 
-  Future<void> deleteAccountData({required String uid}) =>
-      _api.delete('/v1/account');
+  /// Whether the account with this [uid] has been deleted, here or on another
+  /// phone, and this phone has yet to finish with it.
+  bool isDeleted(String uid) => _storage.getString(_deletedFor(uid)) != null;
+
+  /// Deletes everything the server has of them. [isDeleted] from then on,
+  /// until [finishDeleting].
+  Future<void> deleteAccountData({required String uid}) async {
+    await _api.delete('/v1/account');
+    await _rememberDeleted(uid);
+  }
+
+  /// Whether they picked a name after their account was deleted.
+  ///
+  /// The server makes room again for any phone that is still signed in, and
+  /// takes back what that one had. Only a person can pick a name, so with one
+  /// it is an account they are using and not a leftover.
+  Future<bool> hasStartedAgain(User user) async {
+    // An older token is turned away for what happened before, and says
+    // nothing about what came after.
+    await user.getIdToken(true);
+    try {
+      final response = await _api.get('/v1/profile');
+      return !_profileFromResponse(response).needsUsername;
+    } on PushlogApiException catch (error) {
+      if (error.code == 'account_deleted') return false;
+      rethrow;
+    }
+  }
+
+  /// This phone has nothing left of the deleted account with this [uid].
+  Future<void> finishDeleting(String uid) => _storage.remove(_deletedFor(uid));
 
   /// Whoever was signed in here has left.
   Future<void> forget() async {
@@ -258,6 +293,14 @@ class ProfileService {
     final lowered = input.trim().toLowerCase();
     return RegExp(r'^[a-z0-9_]{3,20}$').hasMatch(lowered) ? lowered : null;
   }
+
+  /// The server turns away tokens from before the deletion, and those last an
+  /// hour. After that, someone whose sign-in is still there looks new to it,
+  /// and this phone would send it back all that they had deleted.
+  Future<void> _rememberDeleted(String uid) =>
+      _storage.setString(_deletedFor(uid), 'true');
+
+  String _deletedFor(String uid) => '$_deletedKey.$uid';
 
   Future<UserProfile> _loadOwnProfile() async {
     final response = await _api.get('/v1/profile');

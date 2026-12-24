@@ -3,6 +3,7 @@ import 'package:pushlog/auth/models/user_profile.dart';
 import 'package:pushlog/auth/services/profile_service.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
 import 'package:pushlog/core/services/storage_service.dart';
+import 'package:pushlog/workout/models/data/workout_snapshot.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/fake_account.dart';
@@ -73,6 +74,65 @@ void main() {
         );
         expect(phone.service.remembered('me'), isNull);
       }
+    });
+  });
+
+  group('an account that was deleted', () {
+    Glados(any.intInRange(1, 500)).test(
+      'stays gone on this phone until that is finished, and no other does',
+      (number) async {
+        SharedPreferences.setMockInitialValues(const {});
+        final uid = 'uid-$number';
+        final server = FakeServer(me: UserProfile(uid: uid));
+        final phone = await launch(server);
+        expect(phone.service.isDeleted(uid), isFalse);
+        await phone.service.deleteAccountData(uid: uid);
+        expect(server.isDeleted, isTrue);
+
+        final next = await launch(server);
+        expect(next.service.isDeleted(uid), isTrue);
+        for (final other in ['uid-${number + 1}', '${uid}0', 'guest']) {
+          expect(next.service.isDeleted(other), isFalse);
+          await next.service.finishDeleting(other);
+        }
+        // They can leave, and it is still so when they come back.
+        await next.service.forget();
+        expect(next.service.isDeleted(uid), isTrue);
+        await next.service.finishDeleting(uid);
+        expect(next.service.isDeleted(uid), isFalse);
+      },
+    );
+
+    test('is in use again once someone has picked a name', () async {
+      SharedPreferences.setMockInitialValues(const {});
+      final server = FakeServer(me: const UserProfile(uid: 'me'));
+      final phone = await launch(server);
+      server.deleteAccount();
+      expect(await phone.service.hasStartedAgain(phone.person), isFalse);
+      // A phone that was left signed in has sent its copy back.
+      server.isDeleted = false;
+      expect(await phone.service.hasStartedAgain(phone.person), isFalse);
+      server
+        ..deleteAccount()
+        ..startAgain('someone', const WorkoutSnapshot());
+      expect(await phone.service.hasStartedAgain(phone.person), isTrue);
+      server.isReachable = false;
+      await expectLater(
+        phone.service.hasStartedAgain(phone.person),
+        throwsA(isA<Exception>()),
+      );
+    });
+
+    test('is not one that the server never heard about', () async {
+      SharedPreferences.setMockInitialValues(const {});
+      final phone = await launch(
+        FakeServer(me: const UserProfile(uid: 'me'))..isReachable = false,
+      );
+      await expectLater(
+        phone.service.deleteAccountData(uid: 'me'),
+        throwsA(isA<Exception>()),
+      );
+      expect(phone.service.isDeleted('me'), isFalse);
     });
   });
 
