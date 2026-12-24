@@ -12,6 +12,7 @@ class FriendsState extends Equatable {
     this.incomingRequestIds = const {},
     this.outgoingRequestIds = const {},
     this.searchQuery = '',
+    this.hasSearchFailed = false,
     this.error,
   });
 
@@ -25,6 +26,10 @@ class FriendsState extends Equatable {
   final Set<String> incomingRequestIds;
   final Set<String> outgoingRequestIds;
   final String searchQuery;
+
+  /// The last search never got an answer, which is not the same as finding
+  /// nobody.
+  final bool hasSearchFailed;
   final String? error;
 
   FriendsState copyWith({
@@ -38,6 +43,7 @@ class FriendsState extends Equatable {
     Set<String>? incomingRequestIds,
     Set<String>? outgoingRequestIds,
     String? searchQuery,
+    bool? hasSearchFailed,
     String? error,
   }) {
     return FriendsState(
@@ -51,6 +57,7 @@ class FriendsState extends Equatable {
       incomingRequestIds: incomingRequestIds ?? this.incomingRequestIds,
       outgoingRequestIds: outgoingRequestIds ?? this.outgoingRequestIds,
       searchQuery: searchQuery ?? this.searchQuery,
+      hasSearchFailed: hasSearchFailed ?? this.hasSearchFailed,
       error: error,
     );
   }
@@ -67,6 +74,7 @@ class FriendsState extends Equatable {
     incomingRequestIds,
     outgoingRequestIds,
     searchQuery,
+    hasSearchFailed,
     error,
   ];
 }

@@ -12,35 +12,33 @@ and native messaging.
 
 | Area | Current state |
 | --- | --- |
-| Flutter client | Active primary client at `1.1.0+22`, with development, staging, and production flavors. |
-| Product flows | Training-plan onboarding, Today, History, Friends, You, reminders, export, reset, manual logging, and counted sessions are implemented. |
+| Flutter client | Active primary client at `1.3.0+28`, with development, staging, and production flavors. |
+| Product flows | Plan setup, Today, counting a set, reviewing it, History, body weight, Friends, You, reminders, export, clearing history, and deleting an account are implemented. |
 | Application data | The client reads and writes profiles, workouts, friends, leaderboards, devices, and notifications through the Workers API backed by D1. It does not use Firestore at runtime. |
 | Backend environment | All mobile flavours currently use the canonical `pushlog-api-staging` Worker and `pushlog-staging` data source. The staging hostname is retained for compatibility and is the production source of truth; the legacy `pushlog-api` Worker is empty. |
 | Firebase | Firebase Auth issues identity tokens. Firebase Messaging remains available for native push delivery; Firestore is retained only as a historical migration source. |
-| iOS platform work | Flutter-to-native bridges exist for HealthKit workout export, ARKit/TrueDepth rep tracking, and WatchConnectivity. These capabilities still require real-device acceptance after relevant changes. |
-| Android platform work | Manual logging and counted sessions are supported. The native bridge writes completed workouts to Health Connect, while the embedded Wear OS module can own a live workout and report heart rate, calories, controls, and effort back to the phone. These paths still require real-device acceptance after relevant changes. |
-| Apple Watch | The replacement watchOS app is embedded in the Runner project. The iPhone launches it through HealthKit, negotiates workout ownership over WatchConnectivity, and receives heart rate, calories, controls, and effort during the live session. |
+| iOS platform work | The front camera counts reps with ML Kit face detection, on the phone. Flutter-to-native bridges exist for HealthKit workout export and WatchConnectivity. These capabilities still require real-device acceptance after relevant changes. |
+| Android platform work | The same pages, and the same counting with the front camera. The native bridge writes completed workouts to Health Connect, while the embedded Wear OS module can own a live workout and report heart rate, calories, controls, and effort back to the phone. These paths still require real-device acceptance after relevant changes. |
+| Apple Watch | The replacement watchOS app is embedded in the Runner project. The iPhone launches it through HealthKit, negotiates workout ownership over WatchConnectivity, and receives heart rate, calories, controls, and effort during the live session. Between sets it shows today and adds reps, which the phone collects the next time it can. |
 | Legacy iOS app | `old_ios/` is intentionally retained until Flutter parity and device verification are complete. |
 | Distribution | Repository state, CI configuration, store uploads, internal testing, and real-device behavior are separate proof layers. Confirm live TestFlight and Google Play status independently. |
 
 ## Product Scope
 
-- Guided onboarding for different ability levels, goals, schedules, and
-  coaching styles.
+- A plan in three steps: a best set, some days, and a look at the result.
+  Someone who cannot do a push-up yet starts from their knees.
 - Adjustable 8-, 12-, or 16-week training plans with planned rest days and
   periodic reassessment.
-- Quick manual logging, including suggested sets and `+1`, `+10`, and `+25`
-  actions.
-- Counted sessions with setup, tracking, pause, summary, save, and discard
-  states.
-- Daily, weekly, monthly, streak, best-day, and all-time progress.
+- Sets counted by the front camera, with the depth and time of every rep, and
+  a review before anything is saved.
+- Reps added by hand on the phone, and `+1` and `+10` on the watch.
+- Every set of every day in History, drawn rep by rep.
 - Apple and Google sign-in, username claiming, friend requests, search, and
   daily, weekly, and all-time leaderboards.
 - Training-day reminders and competition notification events.
-- JSON export plus local, cloud, and account reset controls.
-- Private body-weight logging, a History view of how weekly reps move with
-  weight, and an opt-in friends board ranked on goal progress rather than
-  absolute weight.
+- An export in one file, clearing history, and deleting the account.
+- Private body-weight logging, a page that sets it above the reps of the same
+  weeks, and an opt-in friends board ranked on change rather than on weight.
 
 The product direction is documented in [`PRODUCT.md`](PRODUCT.md). The visual
 system is documented in [`DESIGN.md`](DESIGN.md).
@@ -126,9 +124,7 @@ production was deployed.
 
 ## Verification
 
-The current source passes `flutter analyze`, Bloc lint across 88 files, 58
-Flutter tests, the Rust worker's Clippy gate, and its unit test suite. Re-run
-the complete gate after changes:
+Run the complete gate after changes:
 
 ```sh
 dart format --set-exit-if-changed .
@@ -148,16 +144,25 @@ store upload.
 
 iOS platform changes also need:
 
-- an iOS simulator build;
+- a release build for a device. ML Kit has no simulator build for Apple
+  silicon, so the app does not build for the simulator there;
 - Apple and Google sign-in checks on a physical device;
 - HealthKit authorization and saved-workout verification;
-- TrueDepth pre-flight, tracking-loss, pause, and manual-fallback checks;
+- counting with the camera: finding a face, losing it, pausing, and going on
+  by hand;
 - Apple Watch launch, workout ownership, heart-rate, save, and discard checks;
 - notification checks in foreground, background, and terminated states.
 
 Android changes need an emulator or device check for authentication, manual
-sessions, reminders, notifications, data sync, and honest unavailable states
-for iOS-only capabilities.
+and counted sessions, reminders, notifications, and data sync.
+
+Look at the pages themselves, too:
+
+```sh
+flutter test tool/screens     # every page, light and dark, as pictures
+flutter test tool/store       # the pictures both stores show
+flutter run -t tool/demo/main.dart --flavor development   # made-up data, no account (Android)
+```
 
 ## Migration Boundaries
 
@@ -174,8 +179,8 @@ for the inventory, backfill, reconciliation, and recovery procedures.
 
 ### Native iOS parity
 
-The Flutter iOS host now contains native HealthKit, TrueDepth, and
-WatchConnectivity implementations. `old_ios/` still preserves the reference
+The Flutter iOS host now contains native HealthKit and WatchConnectivity
+implementations, and counts with the camera from Flutter. `old_ios/` still preserves the reference
 native app and watch app behavior. Delete it only after the Flutter client and
 an embedded replacement watch target have passed the real-device parity gates,
 or after those capabilities are explicitly removed from product scope.
@@ -190,10 +195,15 @@ the present architecture.
 
 ```text
 lib/                 Flutter product, state, services, and platform adapters
-test/                Flutter unit and widget tests
+test/                Flutter unit, property, page and journey tests
+tool/                Draws the pages and the store pictures, and runs a demo
 cloudflare-rs/       Rust Workers API, D1 migrations, and tests
+website/             The public site, with the privacy policy and terms
+store/               Store pictures and the answers given to both stores
 ios/Runner/          Current iOS host and native platform bridges
-android/             Current Android host and flavor configuration
+ios/PushlogWatch/    The Apple Watch app
+android/app/         Current Android host and flavor configuration
+android/wear/        The Wear OS app
 old_ios/             Legacy native iOS and watchOS parity reference
 docs/migrations/     Backend migration and recovery documentation
 docs/superpowers/    Historical implementation plans

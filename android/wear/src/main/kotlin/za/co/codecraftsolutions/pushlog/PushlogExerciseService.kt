@@ -76,8 +76,8 @@ class PushlogExerciseService : WearableListenerService() {
         super.onCreate()
         createNotificationChannel()
         val saved = preferences()
+        activeSessionId = saved.getString(KEY_SESSION_ID, null)
         if (saved.getBoolean(KEY_ACTIVE, false)) {
-            activeSessionId = saved.getString(KEY_SESSION_ID, null)
             latestHeartRate = saved.getFloat(KEY_HEART_RATE, 0f).toDouble()
             latestCalories = saved.getFloat(KEY_CALORIES, 0f).toDouble()
             paused = saved.getBoolean(KEY_PAUSED, false)
@@ -104,6 +104,8 @@ class PushlogExerciseService : WearableListenerService() {
             ACTION_PAUSE -> serviceScope.launch { setPaused(true, notifyPhone = true) }
             ACTION_RESUME -> serviceScope.launch { setPaused(false, notifyPhone = true) }
             ACTION_END -> sendControl("end")
+            ACTION_EFFORT -> rate(intent.getIntExtra(KEY_EFFORT, 0))
+            ACTION_SAVE -> sendControl("save", effortScore = effort)
             ACTION_SYNC -> {
                 sendToPhone("requestSync")
                 if (activeSessionId == null) stopSelfResult(startId)
@@ -127,6 +129,8 @@ class PushlogExerciseService : WearableListenerService() {
                 publishState(
                     reps = payload.optInt("reps", 0),
                     elapsedSeconds = payload.optDouble("elapsed", 0.0),
+                    marks = payload.optJSONArray("marks")?.toString(),
+                    target = payload.optInt("target", 0),
                 )
             }
             "sessionStopped" -> stopWorkout(payload)
@@ -186,6 +190,7 @@ class PushlogExerciseService : WearableListenerService() {
             latestCalories = 0.0
             paused = false
             preferences().edit()
+                .clear()
                 .putBoolean(KEY_ACTIVE, true)
                 .putString(KEY_SESSION_ID, sessionId)
                 .putLong(KEY_STARTED_AT, startedAtEpochMilliseconds)
@@ -209,6 +214,7 @@ class PushlogExerciseService : WearableListenerService() {
             elapsedSeconds = payload.optDouble("duration", 0.0),
             active = false,
         )
+        preferences().edit().putBoolean(KEY_AWAITING_EFFORT, true).apply()
         sendToPhone("workoutStopped", mapOf("sessionID" to activeSessionId))
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
@@ -245,7 +251,14 @@ class PushlogExerciseService : WearableListenerService() {
     }
 
     private fun applySnapshot(payload: JSONObject) {
-        if (!payload.optBoolean("activeSession", false)) return
+        if (!payload.optBoolean("activeSession", false)) {
+            // The phone is finished with it, and the word did not get here.
+            // Everything recorded has already gone over.
+            if (activeSessionId != null) serviceScope.launch { discardWorkout(JSONObject()) }
+            return
+        }
+        // It has ended there and is only waiting to be kept.
+        if (payload.optString("ownership") == "stopped") return
         val sessionId = payload.optString("sessionID")
         if (activeSessionId == null && sessionId.isNotBlank()) {
             serviceScope.launch {
@@ -274,9 +287,29 @@ class PushlogExerciseService : WearableListenerService() {
         sendToPhone("sessionAck", mapOf("sessionID" to sessionId, "accepted" to accepted))
     }
 
-    private fun sendControl(action: String, sessionId: String? = activeSessionId) {
+    private fun sendControl(
+        action: String,
+        sessionId: String? = activeSessionId,
+        effortScore: Int = 0,
+    ) {
         val id = sessionId ?: return
-        sendToPhone("watchControl", mapOf("sessionID" to id, "action" to action))
+        sendToPhone(
+            "watchControl",
+            buildMap {
+                put("sessionID", id)
+                put("action", action)
+                if (effortScore > 0) put("effortScore", effortScore)
+            },
+        )
+    }
+
+    private val effort: Int get() = preferences().getInt(KEY_EFFORT, 0)
+
+    private fun rate(score: Int) {
+        val id = activeSessionId ?: return
+        if (score !in 1..10) return
+        preferences().edit().putInt(KEY_EFFORT, score).apply()
+        sendToPhone("effort", mapOf("sessionID" to id, "effortScore" to score))
     }
 
     private fun sendToPhone(type: String, values: Map<String, Any?> = emptyMap()) {
@@ -293,7 +326,9 @@ class PushlogExerciseService : WearableListenerService() {
     private fun publishState(
         reps: Int? = null,
         elapsedSeconds: Double? = null,
-        active: Boolean = activeSessionId != null,
+        marks: String? = null,
+        target: Int? = null,
+        active: Boolean = activeSessionId != null && !isAwaitingEffort,
     ) {
         preferences().edit()
             .putBoolean(KEY_ACTIVE, active)
@@ -303,9 +338,15 @@ class PushlogExerciseService : WearableListenerService() {
             .apply {
                 if (reps != null) putInt(KEY_REPS, reps)
                 if (elapsedSeconds != null) putFloat(KEY_ELAPSED, elapsedSeconds.toFloat())
+                if (marks != null) putString(KEY_MARKS, marks)
+                if (target != null) putInt(KEY_TARGET, target)
             }
             .apply()
     }
+
+    /** The set has ended and has not been kept yet. */
+    private val isAwaitingEffort: Boolean
+        get() = preferences().getBoolean(KEY_AWAITING_EFFORT, false)
 
     private fun clearWorkout() {
         activeSessionId = null
@@ -383,6 +424,8 @@ class PushlogExerciseService : WearableListenerService() {
         const val ACTION_RESUME = "za.co.codecraftsolutions.pushlog.RESUME"
         const val ACTION_END = "za.co.codecraftsolutions.pushlog.END"
         const val ACTION_SYNC = "za.co.codecraftsolutions.pushlog.SYNC"
+        const val ACTION_EFFORT = "za.co.codecraftsolutions.pushlog.EFFORT"
+        const val ACTION_SAVE = "za.co.codecraftsolutions.pushlog.SAVE"
 
         const val PREFERENCES = "pushlog_wear_workout"
         const val KEY_ACTIVE = "active"
@@ -394,6 +437,10 @@ class PushlogExerciseService : WearableListenerService() {
         const val KEY_SESSION_ID = "session_id"
         const val KEY_STARTED_AT = "started_at"
         const val KEY_ERROR = "error"
+        const val KEY_MARKS = "marks"
+        const val KEY_TARGET = "target"
+        const val KEY_EFFORT = "effort"
+        const val KEY_AWAITING_EFFORT = "awaiting_effort"
 
         private const val NOTIFICATION_CHANNEL = "pushlog_workout"
         private const val NOTIFICATION_ID = 4701

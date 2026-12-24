@@ -34,8 +34,8 @@ class FriendActivity extends Equatable {
           ? sessionsValue
                 .whereType<Map<Object?, Object?>>()
                 .map(
-                  (session) => WorkoutSession.fromJson(
-                    Map<String, dynamic>.from(session),
+                  (session) => _shared(
+                    WorkoutSession.fromJson(Map<String, dynamic>.from(session)),
                   ),
                 )
                 .toList()
@@ -45,7 +45,19 @@ class FriendActivity extends Equatable {
 
   final FriendProfile profile;
   final Map<String, int> dayTotals;
+
+  /// Each set with its count, when it was, and how it was counted.
   final List<WorkoutSession> sessions;
+
+  /// The rest of a set is between someone and their own phone. It is dropped
+  /// here as well as on the server, so that no page can ever show it.
+  static WorkoutSession _shared(WorkoutSession session) => WorkoutSession(
+    id: session.id,
+    date: session.date,
+    reps: session.reps,
+    source: session.source,
+    manualAdjustments: session.manualAdjustments,
+  );
 
   @override
   List<Object> get props => [profile, dayTotals, sessions];

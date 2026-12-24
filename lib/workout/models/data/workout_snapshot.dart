@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
+import 'package:pushlog/core/utils/moments.dart';
 import 'package:pushlog/workout/models/data/workout_preferences.dart';
 import 'package:pushlog/workout/models/data/workout_session.dart';
 
@@ -11,6 +12,8 @@ class WorkoutSnapshot extends Equatable {
     this.preferences = const WorkoutPreferences(),
     this.updatedAt,
     this.lastSyncedAt,
+    this.deletedSessionIds = const [],
+    this.historyClearedAt,
   });
 
   factory WorkoutSnapshot.fromJson(Map<String, dynamic> json) {
@@ -41,6 +44,13 @@ class WorkoutSnapshot extends Equatable {
               json['lastSyncedAt'] as String,
             )
           : null,
+      deletedSessionIds: [
+        ...(json['deletedSessionIds'] as List<dynamic>? ?? const [])
+            .whereType<String>(),
+      ],
+      historyClearedAt: DateTime.tryParse(
+        json['historyClearedAt'] as String? ?? '',
+      ),
     );
     return snapshot.sessions.isEmpty ? snapshot : snapshot.normalized();
   }
@@ -48,13 +58,45 @@ class WorkoutSnapshot extends Equatable {
   final Map<String, int> dayTotals;
   final List<WorkoutSession> sessions;
   final WorkoutPreferences preferences;
+
+  /// How recent everything in here is that has no time of its own.
+  ///
+  /// Whatever was changed since 1.3.0 has one, so this is about what older
+  /// apps did. On the server it is when someone last saved anything. On a
+  /// phone it is when an older app last did, and nothing once that has gone
+  /// up: from then on only another phone can have more to say about it.
   final DateTime? updatedAt;
   final DateTime? lastSyncedAt;
 
+  /// Sessions someone removed, newest first.
+  ///
+  /// Merging two devices adds their sessions together, so without this a
+  /// deleted session would come back from whichever device still had it.
+  final List<String> deletedSessionIds;
+
+  /// When the history was cleared. Anything recorded up to then is gone from
+  /// every device, whichever syncs first.
+  final DateTime? historyClearedAt;
+
+  /// Far more deletions than anyone makes, and few enough to sync quickly.
+  static const int maximumDeletedIds = 1000;
+
+  /// Nothing to lose by taking another copy whole. A cleared or trimmed
+  /// history is not empty in this sense: it has something to say.
   bool get isEmpty =>
       dayTotals.isEmpty &&
       sessions.isEmpty &&
+      deletedSessionIds.isEmpty &&
+      historyClearedAt == null &&
       preferences == const WorkoutPreferences();
+
+  /// Whether an older app changed something here and never got to send it.
+  /// The other side cannot have it, however recently that was saved.
+  bool get _hasUnsent {
+    final saved = updatedAt;
+    final synced = lastSyncedAt;
+    return saved != null && (synced == null || saved.isAfter(synced));
+  }
 
   WorkoutSnapshot normalized() {
     if (sessions.isEmpty) {
@@ -70,23 +112,54 @@ class WorkoutSnapshot extends Equatable {
     );
   }
 
+  /// Brings two devices together.
+  ///
+  /// Every session from either side is kept, once, in its latest corrected
+  /// form, except those that were deleted or cleared on one of them. Merging
+  /// the same copies again changes nothing, so it is always safe to repeat.
   WorkoutSnapshot mergeWith(WorkoutSnapshot other) {
-    final sessionsById = <String, WorkoutSession>{
-      for (final session in other.sessions) session.id: session,
-      for (final session in sessions) session.id: session,
-    };
+    // A phone nothing has been done on yet has no say in anything.
+    if (isEmpty) return other;
+    if (other.isEmpty) return this;
+
+    final deleted = {
+      ...deletedSessionIds,
+      ...other.deletedSessionIds,
+    }.take(maximumDeletedIds).toList();
+    final clearedAt = _latest(historyClearedAt, other.historyClearedAt);
+    final gone = deleted.toSet();
+    final isLaterSave =
+        _hasUnsent || (isLater(updatedAt, other.updatedAt) ?? false);
+
+    final sessionsById = <String, WorkoutSession>{};
+    for (final session in sessions.followedBy(other.sessions)) {
+      if (gone.contains(session.id)) continue;
+      if (clearedAt != null && !session.date.isAfter(clearedAt)) continue;
+      sessionsById.update(
+        session.id,
+        (existing) => existing.newerOf(session, isLaterSave: isLaterSave),
+        ifAbsent: () => session,
+      );
+    }
     final mergedSessions = sessionsById.values.toList()
       ..sort((left, right) => right.date.compareTo(left.date));
-    final newestSnapshot = _isAfterOrSame(updatedAt, other.updatedAt)
-        ? this
-        : other;
+    // The first versions kept a total per day and no sessions. With nothing
+    // to rebuild those totals from, keep them as they are.
+    final hasOnlyTotals = sessions.isEmpty && other.sessions.isEmpty;
 
     return WorkoutSnapshot(
-      dayTotals: _totalsFromSessions(mergedSessions),
+      dayTotals: hasOnlyTotals && clearedAt == null
+          ? {...other.dayTotals, ...dayTotals}
+          : _totalsFromSessions(mergedSessions),
       sessions: mergedSessions,
-      preferences: newestSnapshot.preferences,
+      preferences: preferences.mergeWith(
+        other.preferences,
+        isLaterSave: isLaterSave,
+      ),
       updatedAt: _latest(updatedAt, other.updatedAt),
       lastSyncedAt: _latest(lastSyncedAt, other.lastSyncedAt),
+      deletedSessionIds: deleted,
+      historyClearedAt: clearedAt,
     );
   }
 
@@ -96,6 +169,9 @@ class WorkoutSnapshot extends Equatable {
     'preferences': preferences.toJson(),
     'updatedAt': updatedAt?.toIso8601String(),
     'lastSyncedAt': lastSyncedAt?.toIso8601String(),
+    if (deletedSessionIds.isNotEmpty) 'deletedSessionIds': deletedSessionIds,
+    if (historyClearedAt != null)
+      'historyClearedAt': historyClearedAt!.toIso8601String(),
   };
 
   String toPrettyJson() => const JsonEncoder.withIndent(
@@ -106,15 +182,19 @@ class WorkoutSnapshot extends Equatable {
     Map<String, int>? dayTotals,
     List<WorkoutSession>? sessions,
     WorkoutPreferences? preferences,
-    DateTime? updatedAt,
+    DateTime? Function()? updatedAt,
     DateTime? lastSyncedAt,
+    List<String>? deletedSessionIds,
+    DateTime? historyClearedAt,
   }) {
     return WorkoutSnapshot(
       dayTotals: dayTotals ?? this.dayTotals,
       sessions: sessions ?? this.sessions,
       preferences: preferences ?? this.preferences,
-      updatedAt: updatedAt ?? this.updatedAt,
+      updatedAt: updatedAt != null ? updatedAt() : this.updatedAt,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      deletedSessionIds: deletedSessionIds ?? this.deletedSessionIds,
+      historyClearedAt: historyClearedAt ?? this.historyClearedAt,
     );
   }
 
@@ -125,6 +205,8 @@ class WorkoutSnapshot extends Equatable {
     preferences,
     updatedAt,
     lastSyncedAt,
+    deletedSessionIds,
+    historyClearedAt,
   ];
 
   static Map<String, int> _totalsFromSessions(
@@ -149,11 +231,5 @@ class WorkoutSnapshot extends Equatable {
     if (left == null) return right;
     if (right == null) return left;
     return left.isAfter(right) ? left : right;
-  }
-
-  static bool _isAfterOrSame(DateTime? left, DateTime? right) {
-    if (left == null) return right == null;
-    if (right == null) return true;
-    return left.isAfter(right) || left.isAtSameMomentAs(right);
   }
 }

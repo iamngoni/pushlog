@@ -20,9 +20,11 @@ class LocalWorkoutRepository {
   static const String sessionsKey = 'pushlog.sessions';
   static const String preferencesKey = 'pushlog.preferences';
 
-  Future<WorkoutSnapshot> loadSnapshot() async {
+  /// One person's training on this phone. Whoever is signed in, unless
+  /// [scope] names someone else.
+  Future<WorkoutSnapshot> loadSnapshot({String? scope}) async {
     try {
-      final raw = storage.getString(_scoped(snapshotKey));
+      final raw = storage.getString(_scoped(snapshotKey, scope));
       if (raw != null) {
         return WorkoutSnapshot.fromJson(
           Map<String, dynamic>.from(
@@ -31,7 +33,7 @@ class LocalWorkoutRepository {
         );
       }
 
-      return _loadLegacySnapshot();
+      return _loadLegacySnapshot(scope);
     } on Exception catch (error, stackTrace) {
       log(
         'local snapshot load error',
@@ -43,28 +45,31 @@ class LocalWorkoutRepository {
   }
 
   Future<void> saveSnapshot(
-    WorkoutSnapshot snapshot,
-  ) async {
+    WorkoutSnapshot snapshot, {
+    String? scope,
+  }) async {
     await storage.setString(
-      _scoped(snapshotKey),
+      _scoped(snapshotKey, scope),
       jsonEncode(snapshot.toJson()),
     );
   }
 
-  Future<void> resetScopedData() async {
-    await storage.remove(_scoped(snapshotKey));
-    await storage.remove(_scoped(dayTotalsKey));
-    await storage.remove(_scoped(sessionsKey));
-    await storage.remove(_scoped(preferencesKey));
+  /// Clears one person's training from this phone.
+  Future<void> resetScopedData({String? scope}) async {
+    // Worked out first. Whoever is signed in can change part way through.
+    final owner = scope ?? scopeResolver();
+    for (final key in const [
+      snapshotKey,
+      dayTotalsKey,
+      sessionsKey,
+      preferencesKey,
+    ]) {
+      await storage.remove(_scoped(key, owner));
+    }
   }
 
-  Future<String> exportScopedJson() async {
-    final snapshot = await loadSnapshot();
-    return snapshot.toPrettyJson();
-  }
-
-  WorkoutSnapshot _loadLegacySnapshot() {
-    final legacySnapshot = storage.getString(_scoped(snapshotKey));
+  WorkoutSnapshot _loadLegacySnapshot(String? scope) {
+    final legacySnapshot = storage.getString(_scoped(snapshotKey, scope));
     if (legacySnapshot != null) {
       return WorkoutSnapshot.fromJson(
         Map<String, dynamic>.from(
@@ -113,7 +118,8 @@ class LocalWorkoutRepository {
     );
   }
 
-  String _scoped(String baseKey) => '$baseKey.${scopeResolver()}';
+  String _scoped(String baseKey, String? scope) =>
+      '$baseKey.${scope ?? scopeResolver()}';
 
   String _legacy(String baseKey) => baseKey;
 }

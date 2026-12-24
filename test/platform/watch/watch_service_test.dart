@@ -2,16 +2,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pushlog/platform/watch/watch_service.dart';
 import 'package:pushlog/platform/watch/watch_state.dart';
+import 'package:pushlog/platform/watch/watch_today.dart';
+import 'package:pushlog/workout/models/data/rep_mark.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const channel = MethodChannel(WatchService.channelName);
-  const service = WatchService();
+  final service = WatchService();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(channel, null);
   });
 
   test('missing native channel reports iPhone-only status', () async {
@@ -23,23 +26,22 @@ void main() {
   });
 
   test('maps watch availability payload', () async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          expect(call.method, 'status');
-          return <String, Object?>{
-            'isSupported': true,
-            'isPaired': true,
-            'isAppInstalled': true,
-            'isReachable': false,
-            'statusLabel': 'WATCH READY',
-            'currentHeartRate': 88.5,
-            'activeCalories': 14.25,
-            'effortScore': 7,
-            'controlAction': 'pause',
-            'controlValue': 0,
-            'controlSequence': 7,
-          };
-        });
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'status');
+      return <String, Object?>{
+        'isSupported': true,
+        'isPaired': true,
+        'isAppInstalled': true,
+        'isReachable': false,
+        'statusLabel': 'WATCH READY',
+        'currentHeartRate': 88.5,
+        'activeCalories': 14.25,
+        'effortScore': 7,
+        'controlAction': 'pause',
+        'controlValue': 0,
+        'controlSequence': 7,
+      };
+    });
 
     final status = await service.status();
 
@@ -54,17 +56,16 @@ void main() {
 
   test('sends live workout start payload', () async {
     final calls = <MethodCall>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          calls.add(call);
-          return <String, Object?>{
-            'isSupported': true,
-            'isPaired': true,
-            'isAppInstalled': true,
-            'isReachable': true,
-            'statusLabel': 'WATCH REQUESTED',
-          };
-        });
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return <String, Object?>{
+        'isSupported': true,
+        'isPaired': true,
+        'isAppInstalled': true,
+        'isReachable': true,
+        'statusLabel': 'WATCH REQUESTED',
+      };
+    });
 
     final startedAt = DateTime.utc(2026);
     final status = await service.beginLiveWorkout(
@@ -84,8 +85,7 @@ void main() {
   });
 
   test('maps stop owner to watch', () async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async => 'watch');
+    messenger.setMockMethodCallHandler(channel, (call) async => 'watch');
 
     final owner = await service.stopLiveWorkout(
       sessionId: 'session-1',
@@ -99,14 +99,14 @@ void main() {
 
   test('sends effort when committing a stopped watch workout', () async {
     MethodCall? captured;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          captured = call;
-          return 'watch';
-        });
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      captured = call;
+      return 'watch';
+    });
 
     final owner = await service.commitStoppedWorkout(
       sessionId: 'session-1',
+      reps: 12,
       effortScore: 8,
     );
 
@@ -114,7 +114,69 @@ void main() {
     expect(captured?.method, 'commitStoppedWorkout');
     expect(captured?.arguments, {
       'sessionId': 'session-1',
+      'reps': 12,
       'effortScore': 8,
     });
+  });
+
+  test(
+    'a live set carries a mark for each rep, and where it is going',
+    () async {
+      MethodCall? captured;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        captured = call;
+        return null;
+      });
+
+      await service.sendLiveUpdate(
+        sessionId: 'session-1',
+        reps: 3,
+        elapsed: const Duration(milliseconds: 9500),
+        phase: 'TRACKING',
+        trackingState: 'READY',
+        isPaused: false,
+        marks: [RepMark.measured(depth: 93), RepMark.counted, RepMark.byHand],
+        target: 14,
+      );
+
+      expect(captured?.arguments, {
+        'sessionId': 'session-1',
+        'reps': 3,
+        'marks': [93, 1, 0],
+        'target': 14,
+        'elapsedSeconds': 9.5,
+        'phase': 'TRACKING',
+        'trackingState': 'READY',
+        'isPaused': false,
+      });
+    },
+  );
+
+  test('reads the reps waiting to be collected', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'waitingEntries');
+      return [
+        {'id': 'watch-1', 'reps': 10, 'at': 1798000000000, 'owner': 'alex'},
+        {'id': 'watch-2', 'reps': 1, 'at': 1798000000500},
+      ];
+    });
+
+    final waiting = await service.waitingEntries();
+
+    expect(waiting.map((entry) => entry.reps), [10, 1]);
+    expect(waiting.last.owner, isNull);
+  });
+
+  test('a phone with no watch is not a problem', () async {
+    expect(await service.waitingEntries(), isEmpty);
+    await service.showToday(
+      const WatchToday(owner: 'alex', day: '2026-12-23', reps: 0),
+    );
+    await service.entriesKept(const ['watch-1']);
+    await service.forget();
+    expect(
+      await service.commitStoppedWorkout(sessionId: 'session-1', reps: 1),
+      HealthKitWriteOwner.phone,
+    );
   });
 }

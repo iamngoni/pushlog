@@ -13,6 +13,7 @@ use crate::error::ApiResult;
 #[derive(Debug, Clone)]
 pub struct AuthenticatedUser {
     uid: String,
+    issued_at: i64,
     email: Option<String>,
     name: Option<String>,
     picture: Option<String>,
@@ -21,12 +22,14 @@ pub struct AuthenticatedUser {
 impl AuthenticatedUser {
     pub(crate) fn new(
         uid: String,
+        issued_at: i64,
         email: Option<String>,
         name: Option<String>,
         picture: Option<String>,
     ) -> Self {
         Self {
             uid,
+            issued_at,
             email,
             name,
             picture,
@@ -35,6 +38,12 @@ impl AuthenticatedUser {
 
     pub fn uid(&self) -> &str {
         &self.uid
+    }
+
+    /// When the token that proves this was made, in seconds since 1970. What
+    /// it proves may have ended since: a token outlives a deleted account.
+    pub fn issued_at(&self) -> i64 {
+        self.issued_at
     }
 
     pub fn email(&self) -> Option<&str> {

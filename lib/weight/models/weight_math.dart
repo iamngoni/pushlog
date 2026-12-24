@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:pushlog/core/utils/calendar.dart';
+import 'package:pushlog/weight/models/data/weight_entry.dart';
 import 'package:pushlog/weight/models/data/weight_settings.dart';
 
 const int gramsPerKilogram = 1000;
@@ -73,6 +75,23 @@ String weekStartKey(String dayKey) {
     date.day - (date.weekday - 1),
   );
   return localDayKey(monday);
+}
+
+/// The change from the first weigh-in of the last 28 days to the latest one.
+///
+/// The same sum the server does for friends, so the number someone shares is
+/// the number they see. Null with fewer than two weigh-ins in that time.
+int? changeOver28Days(List<WeightEntry> entries, {required DateTime asOf}) {
+  final from = localDayKey(addDays(asOf, -27));
+  final until = localDayKey(asOf);
+  final recent = [
+    for (final entry in entries)
+      if (entry.recordedOn.compareTo(from) >= 0 &&
+          entry.recordedOn.compareTo(until) <= 0)
+        entry,
+  ]..sort((a, b) => a.recordedOn.compareTo(b.recordedOn));
+  if (recent.length < 2) return null;
+  return recent.last.weightGrams - recent.first.weightGrams;
 }
 
 double? pearson(List<double> xs, List<double> ys) {

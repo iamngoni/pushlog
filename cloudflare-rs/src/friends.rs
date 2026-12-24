@@ -9,7 +9,7 @@ use worker::{D1Database, Request};
 use crate::db::{now_iso, today_key, week_start, CalendarDayKey};
 use crate::env::AuthenticatedUser;
 use crate::error::{json_body, ApiError, ApiResult};
-use crate::profile::{ensure_profile, profile_json, profile_row, ProfileRow};
+use crate::profile::{ensure_profile, profile_json, profile_row, ProfileRow, PUBLIC_COLUMNS};
 
 #[derive(Debug, Deserialize)]
 struct StoredFriendSnapshot {
@@ -36,9 +36,8 @@ pub async fn get_friends(
     let rows = db
         .prepare(
             "SELECT
-              friend.uid, NULL AS email, friend.display_name, friend.photo_url,
-              friend.username, friend.username_lower, friend.created_at,
-              friend.updated_at,
+              friend.uid, friend.display_name, friend.photo_url,
+              friend.username, friend.username_lower,
               CASE WHEN stats.today_key = ? THEN stats.today_count ELSE 0 END AS today_count,
               CASE WHEN stats.week_key = ? THEN stats.week_count ELSE 0 END AS week_count,
               stats.total_all_time, stats.best_day, stats.streak
@@ -58,8 +57,37 @@ pub async fn get_friends(
         .results::<ProfileRow>()?;
 
     Ok(serde_json::json!({
-        "friends": rows.iter().map(|row| profile_json(row, false)).collect::<Vec<_>>(),
+        "friends": rows.iter().map(profile_json).collect::<Vec<_>>(),
     }))
+}
+
+/// What a friend may see of a session: when it was, how many reps, and how
+/// they were counted. That is what a race needs, and nothing more.
+///
+/// A list of what is allowed, not of what is hidden, so anything added to a
+/// session later stays private until someone decides otherwise. How deep
+/// each rep went, how long a set took, how hard it was and what a watch
+/// measured are deliberately not here.
+const SHARED_SESSION_FIELDS: [&str; 5] = ["id", "date", "reps", "source", "manualAdjustments"];
+
+fn shared_sessions(stored: Option<&serde_json::Value>) -> serde_json::Value {
+    let sessions = stored.and_then(serde_json::Value::as_array);
+    sessions
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_object)
+        .map(|session| {
+            SHARED_SESSION_FIELDS
+                .iter()
+                .filter_map(|field| {
+                    session
+                        .get(*field)
+                        .map(|value| ((*field).to_string(), value.clone()))
+                })
+                .collect::<serde_json::Map<_, _>>()
+        })
+        .map(serde_json::Value::Object)
+        .collect()
 }
 
 pub async fn get_friend_activity(
@@ -110,37 +138,15 @@ pub async fn get_friend_activity(
                 .filter(|value| value.is_object())
                 .cloned()
                 .unwrap_or_else(|| serde_json::json!({}));
-            let sessions = stored
-                .get("sessions")
-                .filter(|value| value.is_array())
-                .cloned()
-                .unwrap_or_else(|| serde_json::json!([]));
-            (day_totals, sessions)
+            (day_totals, shared_sessions(stored.get("sessions")))
         }
     };
 
     Ok(serde_json::json!({
-        "profile": profile_json(&profile, false),
+        "profile": profile_json(&profile),
         "dayTotals": day_totals,
         "sessions": sessions,
     }))
-}
-
-#[derive(Debug, Deserialize)]
-struct FriendRequestRow {
-    uid: String,
-    display_name: Option<String>,
-    photo_url: Option<String>,
-    username: Option<String>,
-    username_lower: Option<String>,
-    created_at: Option<String>,
-    updated_at: String,
-    today_count: Option<i64>,
-    week_count: Option<i64>,
-    total_all_time: Option<i64>,
-    best_day: Option<i64>,
-    streak: Option<i64>,
-    request_created_at: Option<String>,
 }
 
 pub async fn get_friend_requests(
@@ -168,48 +174,28 @@ pub async fn get_friend_requests(
 
     let rows = db
         .prepare(format!(
-            "SELECT
-              other.uid, NULL AS email, other.display_name, other.photo_url,
-              other.username, other.username_lower, other.created_at,
-              other.updated_at, stats.today_count, stats.week_count,
-              stats.total_all_time, stats.best_day, stats.streak,
-              requests.created_at AS request_created_at
+            "SELECT {PUBLIC_COLUMNS}, requests.created_at
             FROM friend_requests requests
-            JOIN users other ON other.uid = requests.{other_column}
-            LEFT JOIN friend_stats stats ON stats.uid = other.uid
+            JOIN users u ON u.uid = requests.{other_column}
             WHERE requests.{owner_column} = ? AND requests.status = 'pending'
             ORDER BY requests.created_at DESC"
         ))
         .bind_refs(&[D1Type::Text(user.uid())])?
         .all()
         .await?
-        .results::<FriendRequestRow>()?;
+        .results::<ProfileRow>()?;
 
-    let requests = rows
-        .into_iter()
-        .map(|row| {
-            let request_created_at = row.request_created_at.clone();
-            let profile = ProfileRow {
-                uid: row.uid,
-                email: None,
-                display_name: row.display_name,
-                photo_url: row.photo_url,
-                username: row.username,
-                username_lower: row.username_lower,
-                created_at: row.created_at,
-                updated_at: row.updated_at,
-                today_count: row.today_count,
-                week_count: row.week_count,
-                total_all_time: row.total_all_time,
-                best_day: row.best_day,
-                streak: row.streak,
-            };
-            let mut json = profile_json(&profile, false);
-            json["createdAt"] = serde_json::json!(request_created_at);
-            json
-        })
-        .collect::<Vec<_>>();
-    Ok(serde_json::json!({"requests": requests}))
+    Ok(serde_json::json!({
+        "requests": rows.iter().map(request_json).collect::<Vec<_>>(),
+    }))
+}
+
+/// Who is at the other end of a friend request, and when it was sent. That
+/// is what `created_at` is here, not when they joined.
+fn request_json(row: &ProfileRow) -> serde_json::Value {
+    let mut request = profile_json(row);
+    request["createdAt"] = serde_json::json!(row.created_at);
+    request
 }
 
 async fn uid_from_body(request: &mut Request, key: &str) -> ApiResult<String> {
@@ -469,4 +455,49 @@ async fn connection_is_blocked(
         .first::<serde_json::Value>(None)
         .await?
         .is_some())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_friend_sees_the_count_and_nothing_a_body_gave_away() {
+        let stored = serde_json::json!([{
+            "id": "s1", "date": "2026-08-28T07:12:00.000", "reps": 2, "source": "live",
+            "duration": 5_000_000, "averageRepDuration": 2_500_000,
+            "manualAdjustments": 1, "effortScore": 7,
+            "latestHeartRate": 128.0, "activeCalories": 4.0,
+            "repMarks": [[93, 29], [0, 0]], "editedAt": "2026-08-28T07:20:00.000Z",
+            "inHealth": true,
+        }]);
+        assert_eq!(
+            shared_sessions(Some(&stored)),
+            serde_json::json!([{
+                "id": "s1", "date": "2026-08-28T07:12:00.000", "reps": 2,
+                "source": "live", "manualAdjustments": 1,
+            }])
+        );
+    }
+
+    #[test]
+    fn a_field_added_to_sessions_later_stays_private_by_default() {
+        let stored = serde_json::json!([{ "id": "s1", "somethingNew": "private" }]);
+        assert_eq!(
+            shared_sessions(Some(&stored)),
+            serde_json::json!([{ "id": "s1" }])
+        );
+    }
+
+    #[test]
+    fn missing_or_malformed_sessions_come_back_as_an_empty_list() {
+        for stored in [
+            None,
+            Some(serde_json::json!(null)),
+            Some(serde_json::json!({})),
+            Some(serde_json::json!(["not a session"])),
+        ] {
+            assert_eq!(shared_sessions(stored.as_ref()), serde_json::json!([]));
+        }
+    }
 }

@@ -88,6 +88,93 @@ UID supplied in the request body — owns the operation.
 - `POST /v1/reports` (reports and immediately blocks the account)
 - `DELETE /v1/account`
 
+### Two phones and one history
+
+A person's training is stored whole, as the JSON their phone sent. Two phones
+can each have something the other has not seen, so a phone may only replace a
+copy it knows. `GET /v1/workout-snapshot` gives the copy a name in
+`meta.contentHash`, and `PUT` says in `basedOn` which one it was built on:
+
+- `"basedOn": "<contentHash>"` replaces that copy and no other.
+- `"basedOn": null` means there was nothing here, and only succeeds if that is
+  still so.
+- Anything else gets `409 snapshot_changed`. The app reads the new copy, brings
+  the two together and sends the result. All of the merging happens in the app,
+  in `WorkoutSnapshot.mergeWith`.
+
+What decides is when each thing was done, not which phone saved last. A
+corrected count has its own `editedAt`, a cleared history its
+`historyClearedAt`, and `preferences.changedAt` has the time of each setting by
+its name, so moving a reminder on one phone never undoes a plan made on the
+other.
+
+Apps from before 1.3.0 leave `basedOn` out. They are let through, and
+`src/older_app.rs` first puts back what such an app does not know about, such
+as the depth of each rep and which sets were deleted. It does nothing until a
+newer app has saved something.
+
+Those apps cannot say when they did anything. What has no time of its own goes
+by the copy it is in: the one on this phone if the app never got to send it
+before it was updated, and otherwise whichever was saved later.
+
+That leaves gaps for someone with an older app on one device and a newer one on
+another, and updating both closes them:
+
+- A set deleted on the older one comes back from the newer one.
+- A setting that the newer one has changed can only be changed there again.
+- An older app that was left open saves over a copy it has not seen. Sets that
+  the newer one had backed up are missing from the server until that one next
+  saves or is started again. They are on that phone all along.
+
+A snapshot can be 1.9 MB, which is about 4,500 sets counted by camera. After
+that it is `413 snapshot_too_large`, and the app says that the history is only
+on the phone.
+
+### What other people see
+
+Friends get totals, and for each set its count, its time and how it was
+counted (`SHARED_SESSION_FIELDS` in `src/friends.rs`). Search and friend
+requests give a username and a photo, and nothing else (`PUBLIC_COLUMNS` in
+`src/profile.rs`). An email address, and when someone joined or last opened the
+app, are only ever sent to the person themselves. Weight has rules of its own,
+in `src/weight.rs`.
+
+### Deleted accounts
+
+`DELETE /v1/account` deletes the row in `users`, and everything else someone has
+goes with it. A token is good for an hour, so another phone can go on sending
+after that. `deleted_accounts` remembers the deletion for a day, and a token
+from before it gets `401 account_deleted` wherever it could bring something back.
+The app must not try again with a new token when it gets that: for a moment there
+still is one to be had, because the app only deletes the sign-in once this has
+answered.
+
+The signal can go in between those two, and before 1.3.0 the sign-in was often
+too old for Firebase to delete. An hour later that person looks new here, and a
+phone of theirs would send back all that they had deleted. So a phone that hears
+of the deletion makes a note of its own (`ProfileService.isDeleted`), whether it
+asked for it or was turned away when it was started. It then opens on a page with
+two ways on, and nothing it has goes up again:
+
+- Finish deleting. While there still is a sign-in, that asks for
+  `DELETE /v1/account` once more, for whatever another phone has sent since, and
+  then deletes the sign-in. An account with a username is not a leftover: someone
+  has picked that name since. Then nothing is deleted, and the phone opens it.
+- Sign out. That takes the old copy off the phone, so they can start again.
+
+A phone that is first started more than an hour later, or left open until then,
+has made no such note, and does send everything back.
+
+When someone asks for it by email, delete the sign-in in the Firebase console
+first, so that no new token can be made. Then run both of these against the live
+database:
+
+```sql
+INSERT OR REPLACE INTO deleted_accounts (uid, deleted_at)
+VALUES ('<uid>', unixepoch());
+DELETE FROM users WHERE uid = '<uid>';
+```
+
 ## Verification and deployment
 
 ```sh
@@ -99,6 +186,7 @@ cargo test --lib
 cargo build --target wasm32-unknown-unknown --release
 npm run test:coverage
 npm run test:integration
+# Always in this order. The Worker expects every table to be there.
 npm run db:migrate:staging
 npm run deploy:staging
 

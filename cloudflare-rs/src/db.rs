@@ -2,7 +2,9 @@
 //! plus the day-key (`YYYY-MM-DD`) helpers `friends` and `workout` both
 //! need for leaderboard windows and streak arithmetic.
 
-use chrono::{Datelike, Duration, NaiveDate, SecondsFormat, Utc};
+use chrono::{
+    DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, NaiveTime, SecondsFormat, Utc,
+};
 use worker::d1::D1Type;
 
 /// A canonical `YYYY-MM-DD` value proven to name a real calendar date.
@@ -39,6 +41,20 @@ pub fn opt_text(value: Option<&str>) -> D1Type<'_> {
     }
 }
 
+/// Binds an integer that may exceed `i32` (validated up to
+/// `MAX_SAFE_INTEGER`) as `D1Type::Real` — SQLite's `INTEGER`-affinity
+/// columns store a whole-numbered `REAL` parameter as an integer anyway,
+/// so this only changes the wire representation, never the stored value.
+pub(crate) fn safe_integer_param(value: Option<i64>) -> D1Type<'static> {
+    match value {
+        None => D1Type::Null,
+        Some(value) => match i32::try_from(value) {
+            Ok(value) => D1Type::Integer(value),
+            Err(_) => D1Type::Real(value as f64),
+        },
+    }
+}
+
 /// The current instant in the same format the TypeScript worker wrote:
 /// millisecond-precision ISO-8601 with a trailing `Z`.
 pub fn now_iso() -> String {
@@ -52,6 +68,25 @@ pub fn today_key() -> CalendarDayKey {
         value: date.format("%Y-%m-%d").to_string(),
         date,
     }
+}
+
+/// The date and time a phone wrote down, as they are written.
+///
+/// A phone sends the time on the wall where a set was done, and that is what
+/// decides which day the set belongs to, so any offset is read past rather
+/// than applied. Accepts anything `chrono` can parse as an RFC3339 timestamp,
+/// a naive (timezone-less) ISO-8601 timestamp, or a bare calendar date. That
+/// covers both `DateTime.now().toIso8601String()` (no offset) and
+/// `DateTime.now().toUtc().toIso8601String()` (trailing `Z`) from the Dart
+/// client, without adopting the browser `Date.parse` grammar wholesale.
+pub(crate) fn wall_clock(value: &str) -> Option<NaiveDateTime> {
+    DateTime::parse_from_rfc3339(value)
+        .map(|at| at.naive_local())
+        .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f"))
+        .or_else(|_| {
+            NaiveDate::parse_from_str(value, "%Y-%m-%d").map(|day| day.and_time(NaiveTime::MIN))
+        })
+        .ok()
 }
 
 /// The Monday that starts the week containing `day_key` (ISO week, so
@@ -87,6 +122,18 @@ mod tests {
     fn optional_text_maps_absence_to_sql_null() {
         assert!(matches!(opt_text(None), D1Type::Null));
         assert!(matches!(opt_text(Some("value")), D1Type::Text("value")));
+    }
+
+    #[test]
+    fn safe_integer_param_uses_integer_within_i32_range() {
+        assert!(matches!(safe_integer_param(Some(42)), D1Type::Integer(42)));
+        assert!(matches!(safe_integer_param(None), D1Type::Null));
+    }
+
+    #[test]
+    fn safe_integer_param_falls_back_to_real_beyond_i32_range() {
+        let value = i64::from(i32::MAX) + 1;
+        assert!(matches!(safe_integer_param(Some(value)), D1Type::Real(_)));
     }
 
     #[test]
@@ -128,6 +175,25 @@ mod tests {
                 .as_str(),
             "2026-08-03"
         );
+    }
+
+    #[test]
+    fn wall_clock_reads_every_form_a_phone_writes() {
+        for (written, read) in [
+            ("2026-08-06T08:00:00.000Z", "2026-08-06T08:00:00"),
+            ("2026-08-06T08:00:00+02:00", "2026-08-06T08:00:00"),
+            ("2026-08-06T08:00:00.000", "2026-08-06T08:00:00"),
+            ("2026-08-06", "2026-08-06T00:00:00"),
+        ] {
+            assert_eq!(
+                wall_clock(written).map(|at| at.format("%Y-%m-%dT%H:%M:%S").to_string()),
+                Some(read.to_string()),
+                "{written}"
+            );
+        }
+        assert!(wall_clock("2026-08-06T08:00:00.123456").is_some());
+        assert_eq!(wall_clock("not a date"), None);
+        assert_eq!(wall_clock("2026-13-40"), None);
     }
 
     #[test]

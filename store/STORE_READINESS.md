@@ -1,6 +1,6 @@
 # Pushlog store readiness
 
-Last reviewed: 3 September 2026
+Last reviewed: 23 December 2026
 
 This file is the source of truth for App Store Connect and Google Play Console
 answers. Keep the public policy and the shipped app behaviour aligned with it.
@@ -13,8 +13,8 @@ answers. Keep the public policy and the shipped app behaviour aligned with it.
 | Category | Health & Fitness |
 | iOS bundle ID | `za.co.codecraftsolutions.pushlog` |
 | Android application ID | `za.co.codecraftsolutions.pushlog` |
-| Current version | `1.1.0` |
-| Local Flutter build / Android version code | `26` |
+| Current version | `1.3.0` |
+| Local Flutter build / Android version code | `28` |
 | Latest valid Xcode Cloud build | `48` |
 | Privacy policy | <https://pushlog.iamngoni.dev/privacy/> |
 | Terms | <https://pushlog.iamngoni.dev/terms/> |
@@ -29,24 +29,33 @@ production flavour to the empty legacy Worker.
 
 ## Implemented review requirements
 
-- Privacy policy is available before sign-in and from **You → Legal & support**.
-- Terms and account-deletion help are available in the same two locations.
-- Account deletion is available in-app at **You → Account → Delete account**.
+- Privacy policy and terms are linked on the welcome page, before sign-in, and
+  from **You → Account → Privacy and terms**.
+- Account-deletion help is available in the second of those.
+- Account deletion is available in-app at **You → Account → Delete my account**.
 - The public deletion page provides a request route that does not require the
   app to be installed.
 - Deletion cascades through the Pushlog D1 profile, workout, friend, device,
-  and notification records before the Firebase sign-in account is deleted.
+  and notification records before the Firebase sign-in account is deleted. The
+  account identifier is kept for one day, so that another device that is still
+  signed in cannot put any of it back.
 - Camera frames are processed on-device, never saved or uploaded, and this is
-  disclosed before the camera permission is requested.
+  disclosed before the camera permission is requested. What is kept is the
+  depth and time of each counted rep.
+- Accepted friends receive totals, and the count, time and source of each set.
+  Effort, heart rate, calories, length and depth stay with the person. People
+  who are not friends receive no training data at all.
 - Apple Health and Health Connect are optional, requested in context, and used
-  only to write a workout the user chose to save.
+  to write a workout the user chose to save. During a set the Apple Watch app
+  also reads heart rate and active energy, to show them.
 - Friends are accepted explicitly. A user can report and immediately block an
   accepted friend; blocking removes the connection and prevents rediscovery or
   a new request in either direction.
 - Notification tokens are not written to production logs.
 - iOS and watchOS targets contain privacy manifests. The watch manifest declares
   App Group `UserDefaults` access with required reason `1C8F.1`.
-- Store-safe iPhone and Android screenshot sets are in `store/*/screenshots`.
+- The pictures for both listings are in `store/*/screenshots`, drawn from the
+  app itself. See `store/README.md`.
 - Android production release signing is configured and the local keystore is
   present. Never ship a debug-signed artifact.
 
@@ -63,7 +72,7 @@ Data linked to the user, used only for **App Functionality**:
 | Email Address | Authentication and account support |
 | User ID | Firebase UID and Pushlog username |
 | Health | Body weight the user chooses to log, plus latest heart-rate and active-calorie summaries saved with a live session |
-| Fitness | Workout counts, sessions, duration, plan and progress |
+| Fitness | Workout counts, sessions, duration, the depth and time of each counted rep, plan and progress |
 | Device ID | Push messaging token registered to the account |
 | Other User Content | A safety report submitted about another profile |
 
@@ -87,13 +96,13 @@ App Review notes:
 > with Sign in with Apple; no paid feature or external hardware is required.
 > Camera counting is optional and has a complete manual alternative. Health and
 > watch features are optional. Account deletion is under You → Account. Privacy,
-> terms and deletion help are available before sign-in from About and after
-> sign-in under You → Legal & support.
+> and terms are linked on the welcome page before sign-in, and with deletion
+> help after sign-in under You → Account → Privacy and terms.
 
 ## Google Play Data safety answers
 
 - Data collected: personal info (name, email, user IDs), health and fitness
-  (workout activity, optional body-weight entries, plus saved latest heart-rate
+  (workout activity including the depth and time of each counted rep, optional body-weight entries, plus saved latest heart-rate
   and active-calorie session summaries), app info and performance (crash logs, diagnostics, and limited
   performance traces), user-generated content (safety reports), and device or
   other IDs (push token).

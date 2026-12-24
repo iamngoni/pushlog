@@ -36,25 +36,13 @@ void main() {
     expect(cubit.state, ThemeMode.system);
   });
 
-  test('toggle flips away from what is on screen', () async {
+  test('a choice survives a restart, and can be given back', () async {
     final storage = await storageWith({});
-    final cubit = ThemeModeCubit(storage);
-
-    // Still on system: the rendered brightness is what decides, since
-    // there is no stored side to flip.
-    await cubit.toggle(isDarkNow: false);
-    expect(cubit.state, ThemeMode.dark);
-
-    await cubit.toggle(isDarkNow: true);
-    expect(cubit.state, ThemeMode.light);
-  });
-
-  test('persists the choice so it survives a restart', () async {
-    final storage = await storageWith({});
-    await ThemeModeCubit(storage).toggle(isDarkNow: false);
-
-    expect(storage.getString(ThemeModeCubit.storageKey), 'dark');
-    // A fresh cubit over the same store comes back on dark.
-    expect(ThemeModeCubit(storage).state, ThemeMode.dark);
+    for (final mode in ThemeMode.values) {
+      final cubit = ThemeModeCubit(storage);
+      await cubit.set(mode);
+      expect(cubit.state, mode);
+      expect(ThemeModeCubit(storage).state, mode);
+    }
   });
 }

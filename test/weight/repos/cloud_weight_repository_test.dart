@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter_test/flutter_test.dart';
+import 'package:glados/glados.dart' hide any;
+import 'package:glados/glados.dart' as glados show any;
 import 'package:mocktail/mocktail.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
 import 'package:pushlog/core/services/storage_service.dart';
@@ -221,6 +222,79 @@ void main() {
 
     expect(sent, [true, false]);
     expect(local.loadSettings(), const WeightSettings());
+  });
+
+  test('a day put right while it is on its way ends up right', () async {
+    final first = Completer<Map<String, dynamic>>();
+    final sent = <int>[];
+    when(
+      () => api.put('/v1/weight/entries', body: any(named: 'body')),
+    ).thenAnswer((call) {
+      final body = call.namedArguments[#body] as Map<String, dynamic>;
+      sent.add(body['weightGrams'] as int);
+      return sent.length == 1 ? first.future : Future.value(body);
+    });
+
+    final saves = [repository.saveEntry(_entry('2026-09-27', 80000))];
+    await pumpEventQueue();
+    for (final grams in const [81000, 82000]) {
+      saves.add(repository.saveEntry(_entry('2026-09-27', grams)));
+    }
+    await pumpEventQueue();
+    // The next one waits. Two at once could arrive the wrong way round.
+    expect(sent, [80000]);
+    first.complete({'updatedAt': '2026-09-27T09:00:00Z'});
+    await Future.wait(saves);
+
+    expect(sent, [80000, 82000]);
+    expect(local.loadEntries().single.weightGrams, 82000);
+    expect(local.loadEntries().single.dirty, isFalse);
+  });
+
+  Glados(
+    glados.any.listWithLengthInRange(
+      1,
+      12,
+      glados.any.combine3(
+        glados.any.intInRange(1, 4),
+        glados.any.intInRange(60000, 60020),
+        glados.any.choose([true, false]),
+        (day, grams, waits) =>
+            (day: '2026-09-0$day', grams: grams, waits: waits),
+      ),
+    ),
+  ).test('the server ends up with what was last entered', (entries) async {
+    await storage.clear();
+    final onServer = <String, int>{};
+    when(
+      () => api.put('/v1/weight/entries', body: any(named: 'body')),
+    ).thenAnswer((call) async {
+      final body = call.namedArguments[#body] as Map<String, dynamic>;
+      final grams = body['weightGrams'] as int;
+      // Some take longer than others to get there.
+      await pumpEventQueue(times: grams % 4);
+      onServer[body['recordedOn'] as String] = grams;
+      return const {'updatedAt': '2026-09-27T09:00:00Z'};
+    });
+    repository = CloudWeightRepository(local: local, api: api);
+
+    final saves = <Future<void>>[];
+    for (final entry in entries) {
+      saves.add(repository.saveEntry(_entry(entry.day, entry.grams)));
+      if (entry.waits) await pumpEventQueue(times: 2);
+    }
+    await Future.wait(saves);
+
+    final last = {for (final entry in entries) entry.day: entry.grams};
+    expect(onServer, last);
+    expect(
+      {
+        for (final entry in local.loadEntries())
+          entry.recordedOn: entry.weightGrams,
+      },
+      last,
+    );
+    expect(local.loadEntries().where((entry) => entry.dirty), isEmpty);
   });
 
   test('reset clears the device and the cloud', () async {

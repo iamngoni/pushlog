@@ -1,253 +1,101 @@
-//
-//  pushlog
-//  pushlog_button.dart
-//
-//  Created by Ngonidzashe Mangudya on 2026/04/16.
-//  Copyright (c) 2026 Codecraft Solutions. All rights reserved.
-//
-
 import 'package:flutter/material.dart';
-import 'package:pushlog/core/configs/colors.dart';
-import 'package:pushlog/core/configs/motion.dart';
-import 'package:pushlog/core/configs/spacing.dart';
-import 'package:pushlog/core/configs/typography.dart';
+import 'package:pushlog/core/configs/app_layout.dart';
+import 'package:pushlog/core/configs/app_theme.dart';
+import 'package:pushlog/core/configs/app_type.dart';
+import 'package:pushlog/core/views/widgets/button_size.dart';
+import 'package:pushlog/core/views/widgets/button_tone.dart';
+import 'package:pushlog/core/views/widgets/press_feedback.dart';
 
-/// Where a control sits in the page's action pyramid.
-///
-/// A screen gets one [primary]. If two things on a page are both filled
-/// with Signal Lime, neither of them is the next action any more.
-enum PushlogButtonVariant {
-  /// Signal Lime. The one thing the screen wants the user to do.
-  primary,
-
-  /// Solid neutral. A real action, but not *the* action.
-  secondary,
-
-  /// Outline only. Available, unemphasised.
-  ghost,
-
-  /// Destructive. Only ever primary inside its own confirmation dialog —
-  /// on the page that offers it, it stays quiet.
-  danger,
-}
-
-enum PushlogButtonSize { small, medium, large }
-
-/// Adds press feedback to any child.
-///
-/// Flutter's ink ripple washes out on the large flat cells this app uses,
-/// so touches register as a slight settle instead: the control dips toward
-/// the page under a finger and springs back on release.
-class PressFeedback extends StatefulWidget {
-  const PressFeedback({
-    required this.child,
-    required this.onTap,
-    this.onLongPress,
-    this.enabled = true,
-    this.scale = 0.97,
-    this.semanticLabel,
-    this.behavior = HitTestBehavior.opaque,
-    this.haptic,
-    super.key,
-  });
-
-  final Widget child;
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-  final bool enabled;
-  final double scale;
-  final String? semanticLabel;
-  final HitTestBehavior behavior;
-
-  /// Feedback fired on a completed tap. Defaults to [AppHaptics.tap]; pass
-  /// [AppHaptics.tick] for rep logging or a no-op to stay silent.
-  final VoidCallback? haptic;
-
-  @override
-  State<PressFeedback> createState() => _PressFeedbackState();
-}
-
-class _PressFeedbackState extends State<PressFeedback> {
-  bool _pressed = false;
-
-  bool get _active => widget.enabled && widget.onTap != null;
-
-  void _set(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final child = AnimatedScale(
-      scale: _pressed && _active ? widget.scale : 1,
-      duration: AppMotion.duration(context, AppMotion.instant),
-      curve: AppMotion.settle,
-      child: AnimatedOpacity(
-        opacity: widget.enabled ? 1 : 0.4,
-        duration: AppMotion.duration(context, AppMotion.fast),
-        child: widget.child,
-      ),
-    );
-
-    return Semantics(
-      button: true,
-      enabled: widget.enabled,
-      label: widget.semanticLabel,
-      child: GestureDetector(
-        behavior: widget.behavior,
-        onTapDown: _active ? (_) => _set(true) : null,
-        onTapUp: _active ? (_) => _set(false) : null,
-        onTapCancel: _active ? () => _set(false) : null,
-        onTap: _active
-            ? () {
-                (widget.haptic ?? AppHaptics.tap)();
-                widget.onTap!.call();
-              }
-            : null,
-        onLongPress: widget.enabled ? widget.onLongPress : null,
-        child: child,
-      ),
-    );
-  }
-}
-
-/// The app's button.
+/// The app's button. Always says in words what it does.
 class PushlogButton extends StatelessWidget {
   const PushlogButton({
     required this.label,
     required this.onPressed,
-    this.variant = PushlogButtonVariant.primary,
-    this.size = PushlogButtonSize.large,
+    this.tone = ButtonTone.main,
+    this.size = ButtonSize.large,
     this.icon,
     this.leading,
-    this.trailing,
-    this.isLoading = false,
+    this.isBusy = false,
     this.expand = true,
     super.key,
   });
 
   final String label;
   final VoidCallback? onPressed;
-  final PushlogButtonVariant variant;
-  final PushlogButtonSize size;
+  final ButtonTone tone;
+  final ButtonSize size;
   final IconData? icon;
 
-  /// Rendered before the label, for a mark that cannot be an [IconData] and
-  /// must keep its own colour — a third-party brand glyph. Takes precedence
-  /// over [icon]; pass one or the other, not both.
+  /// A mark that has to keep its own colours, such as Google's. Drawn in
+  /// place of [icon].
   final Widget? leading;
 
-  /// Rendered at the far end of the button — a count, a chevron.
-  final Widget? trailing;
+  /// Swaps the icon for a spinner and stops taking taps.
+  final bool isBusy;
 
-  /// Swaps the label for a spinner and blocks input.
-  final bool isLoading;
-
-  /// False lets the button size to its content.
+  /// False lets the button shrink to its label.
   final bool expand;
 
-  double get _height => switch (size) {
-    PushlogButtonSize.small => AppSpacing.minTapTarget,
-    PushlogButtonSize.medium => 48,
-    PushlogButtonSize.large => AppSpacing.controlHeight,
-  };
-
-  double get _radius => switch (size) {
-    PushlogButtonSize.small => AppRadius.sm,
-    PushlogButtonSize.medium => AppRadius.md,
-    PushlogButtonSize.large => AppRadius.lg,
+  ({Color fill, Color ink}) coloursOf(AppTheme theme) => switch (tone) {
+    ButtonTone.main => (fill: theme.act, ink: theme.onAct),
+    ButtonTone.quiet => (fill: theme.slot, ink: theme.ink),
+    ButtonTone.remove => (fill: theme.slot, ink: theme.red),
+    ButtonTone.removeForGood => (fill: theme.redSoft, ink: theme.red),
   };
 
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.of(context);
-    final enabled = onPressed != null && !isLoading;
-
-    final (
-      Color background,
-      Color foreground,
-      Color? border,
-    ) = switch (variant) {
-      PushlogButtonVariant.primary => (
-        theme.accent,
-        theme.onAccent,
-        null,
-      ),
-      PushlogButtonVariant.secondary => (
-        theme.ink,
-        theme.background,
-        null,
-      ),
-      PushlogButtonVariant.ghost => (
-        Colors.transparent,
-        theme.ink,
-        theme.divider,
-      ),
-      PushlogButtonVariant.danger => (
-        theme.dangerSoft,
-        theme.danger,
-        theme.danger,
-      ),
-    };
-
-    final textStyle = size == PushlogButtonSize.small
-        ? AppTypography.label(color: foreground, weight: FontWeight.w700)
-        : AppTypography.title(color: foreground);
+    final colours = coloursOf(theme);
+    final mark = isBusy
+        ? SizedBox.square(
+            dimension: size.icon,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.4,
+              color: colours.ink,
+            ),
+          )
+        : leading ??
+              (icon == null
+                  ? null
+                  : Icon(icon, size: size.icon, color: colours.ink));
 
     return PressFeedback(
-      onTap: onPressed,
-      enabled: enabled,
+      onTap: isBusy ? null : onPressed,
       semanticLabel: label,
-      child: AnimatedContainer(
-        duration: AppMotion.duration(context, AppMotion.fast),
-        height: _height,
+      child: Container(
         width: expand ? double.infinity : null,
+        constraints: BoxConstraints(
+          minHeight: size.height,
+          minWidth: AppLayout.minTapTarget,
+        ),
         padding: EdgeInsets.symmetric(
-          horizontal: size == PushlogButtonSize.small
-              ? AppSpacing.xl
-              : AppSpacing.block,
+          horizontal: expand || size == ButtonSize.small ? 16 : 23,
+          vertical: 6,
         ),
         decoration: BoxDecoration(
-          color: background,
-          borderRadius: AppRadius.all(_radius),
-          border: border == null ? null : Border.all(color: border),
+          color: colours.fill,
+          borderRadius: BorderRadius.circular(size.radius),
         ),
         child: Row(
           mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (isLoading) ...[
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: foreground,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-            ] else if (leading != null) ...[
-              leading!,
-              const SizedBox(width: AppSpacing.md),
-            ] else if (icon != null) ...[
-              // Solid glyphs carry more visual weight than the text beside
-              // them, so the icon runs a step smaller than the label.
-              Icon(icon, size: 18, color: foreground),
-              const SizedBox(width: AppSpacing.md),
-            ],
+            if (mark != null) ...[mark, const SizedBox(width: 9)],
             Flexible(
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
+                textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
-                style: textStyle,
+                style: AppType.text(
+                  size.text,
+                  color: colours.ink,
+                  weight: FontWeight.w600,
+                  height: 1.15,
+                ),
               ),
             ),
-            if (trailing != null) ...[
-              const Spacer(),
-              trailing!,
-            ],
           ],
         ),
       ),

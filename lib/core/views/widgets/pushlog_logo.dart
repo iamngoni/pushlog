@@ -1,34 +1,25 @@
-//
-//  pushlog
-//  pushlog_logo.dart
-//
-//  Copyright (c) 2026 Codecraft Solutions. All rights reserved.
-//
+import 'package:flutter/widgets.dart';
+import 'package:pushlog/core/configs/app_theme.dart';
+import 'package:pushlog/core/views/widgets/pushlog_logo_painter.dart';
 
-import 'package:flutter/material.dart';
-
-/// The Pushlog brand mark.
+/// The Pushlog mark: a tick with two reps standing in it.
 ///
-/// Shipped as a raster rather than the SVG beside it: rendering the vector
-/// would mean adding an SVG package for a single image, and the source is
-/// 614x567, which is already well past 3x for the sizes it is drawn at.
-///
-/// The mark is sized by [height] and keeps its own aspect ratio, so it can
-/// sit inside a stretched column without being pulled out of shape.
+/// Drawn, not shown from a picture: the art runs to the picture's edges, and
+/// phones that shrink it leave a thin line along them.
 class PushlogLogo extends StatelessWidget {
-  const PushlogLogo({this.height = 76, super.key});
+  const PushlogLogo({this.height = 24, this.color, super.key});
 
   final double height;
 
+  /// Defaults to the page's ink. Lime is for reps.
+  final Color? color;
+
+  // Nothing is read out for it: the name is always written beside it.
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/brand/Pushlog-logo.png',
-      height: height,
-      fit: BoxFit.contain,
-      // Decorative. The wordmark directly beneath already names the app, so
-      // announcing the image would say "Pushlog" twice.
-      excludeFromSemantics: true,
+    return CustomPaint(
+      size: Size(height * PushlogLogoPainter.box.aspectRatio, height),
+      painter: PushlogLogoPainter(color ?? AppTheme.of(context).ink),
     );
   }
 }

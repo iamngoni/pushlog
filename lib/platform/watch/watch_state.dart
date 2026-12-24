@@ -18,6 +18,7 @@ class WatchStatus extends Equatable {
     this.controlAction = '',
     this.controlValue = 0,
     this.controlSequence = 0,
+    this.waitingEntries = 0,
   });
 
   const WatchStatus.unsupported()
@@ -42,6 +43,7 @@ class WatchStatus extends Equatable {
       controlAction: map['controlAction'] as String? ?? '',
       controlValue: (map['controlValue'] as num?)?.toInt() ?? 0,
       controlSequence: (map['controlSequence'] as num?)?.toInt() ?? 0,
+      waitingEntries: (map['waitingEntries'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -56,6 +58,9 @@ class WatchStatus extends Equatable {
   final String controlAction;
   final int controlValue;
   final int controlSequence;
+
+  /// Reps added on the watch that nobody has collected yet.
+  final int waitingEntries;
 
   bool get canUseForWorkout => isSupported && isPaired && isAppInstalled;
 
@@ -72,5 +77,6 @@ class WatchStatus extends Equatable {
     controlAction,
     controlValue,
     controlSequence,
+    waitingEntries,
   ];
 }

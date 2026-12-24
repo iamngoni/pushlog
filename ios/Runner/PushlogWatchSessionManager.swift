@@ -57,10 +57,17 @@ final class PushlogWatchSessionManager: NSObject {
   private var controlValue = 0
   private var controlSequence = 0
   private let handoffPolicy = PushlogWatchHandoffPolicy()
+  private let store: PushlogWatchStore
   private var pendingWatchLaunchSessionId: String?
   private var watchLaunchInFlight = false
 
-  override init() {
+  /// What the watch was last told about the set, to tell news from a tick
+  /// of the clock.
+  private var lastSentReps: Int?
+  private var lastSentPause: Bool?
+
+  init(store: PushlogWatchStore = PushlogWatchStore()) {
+    self.store = store
     super.init()
     activate()
     refreshWatchState()
@@ -87,6 +94,17 @@ final class PushlogWatchSessionManager: NSObject {
       case "cancelLiveWorkout":
         self.cancelLiveWorkout(call.arguments)
         result(nil)
+      case "showToday":
+        self.showToday(call.arguments)
+        result(nil)
+      case "waitingEntries":
+        result(self.store.entries.map(\.message))
+      case "entriesKept":
+        self.store.remove(ids: call.arguments as? [String] ?? [])
+        result(nil)
+      case "forget":
+        self.forget()
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -103,6 +121,22 @@ final class PushlogWatchSessionManager: NSObject {
     guard WCSession.isSupported() else { return }
     WCSession.default.delegate = self
     WCSession.default.activate()
+  }
+
+  /// Today changed on the phone, or a new day began.
+  private func showToday(_ arguments: Any?) {
+    guard let today = arguments as? [String: Any], store.keep(today: today) else {
+      return
+    }
+    publishContext()
+    // The context can wait until the watch app is opened. This does not.
+    sendToWatch(["type": "snapshot", "today": today], queued: false)
+  }
+
+  private func forget() {
+    store.forget()
+    publishContext()
+    sendToWatch(["type": "snapshot", "signedOut": true], queued: false)
   }
 
   private func beginLiveWorkout(_ arguments: Any?) -> [String: Any] {
@@ -135,6 +169,8 @@ final class PushlogWatchSessionManager: NSObject {
       effortScore: nil
     )
     lastLiveUpdateSent = nil
+    lastSentReps = nil
+    lastSentPause = nil
     currentHeartRate = 0
     currentActiveCalories = 0
     controlAction = ""
@@ -162,23 +198,30 @@ final class PushlogWatchSessionManager: NSObject {
 
     guard workout.requestedWatch else { return }
 
-    publishActiveWorkoutContext()
-
+    // A rep or a pause goes over at once. The clock runs on the watch by
+    // itself, so the rest only has to keep it honest.
+    let isPaused = payload["isPaused"] as? Bool ?? false
+    let isNews = workout.lastReps != lastSentReps || isPaused != lastSentPause
     let now = Date()
-    if let lastLiveUpdateSent, now.timeIntervalSince(lastLiveUpdateSent) < 0.9 {
+    if !isNews, let lastLiveUpdateSent, now.timeIntervalSince(lastLiveUpdateSent) < 0.9 {
       return
     }
     lastLiveUpdateSent = now
+    lastSentReps = workout.lastReps
+    lastSentPause = isPaused
+    if isNews { publishContext() }
 
     sendToWatch(
       [
         "type": "liveUpdate",
         "sessionID": workout.id,
         "reps": workout.lastReps,
+        "marks": payload["marks"] as? [Int] ?? [],
+        "target": payload["target"] as? Int ?? 0,
         "phase": payload["phase"] as? String ?? "LIVE",
         "elapsed": workout.lastDuration,
         "trackingState": payload["trackingState"] as? String ?? "READY",
-        "isPaused": payload["isPaused"] as? Bool ?? false,
+        "isPaused": isPaused,
         "isActive": true
       ],
       queued: false
@@ -242,6 +285,10 @@ final class PushlogWatchSessionManager: NSObject {
     if workout.ownership == .stopped {
       if let score = effortScore(from: arguments) {
         workout.effortScore = score
+      }
+      // The count may have been put right since the set ended.
+      if let reps = (arguments as? [String: Any])?["reps"] as? Int, reps > 0 {
+        workout.lastReps = reps
       }
       workout.ownership = .committed
       activeWorkout = workout
@@ -320,7 +367,7 @@ final class PushlogWatchSessionManager: NSObject {
         guard self.activeWorkout?.id == sessionId else { return }
         self.statusLabel = "WATCH LAUNCHED"
         self.sendToWatch(self.startMessage(for: sessionId), queued: true)
-        self.publishActiveWorkoutContext()
+        self.publishContext()
         self.emit()
       }
     } catch {
@@ -338,7 +385,7 @@ final class PushlogWatchSessionManager: NSObject {
         self.statusLabel = self.canUseWatchForWorkout
           ? "OPEN WATCH TO CONNECT"
           : "WATCH CONNECTING"
-        self.publishActiveWorkoutContext()
+        self.publishContext()
         self.emit()
       }
     }
@@ -347,7 +394,7 @@ final class PushlogWatchSessionManager: NSObject {
   private func queueWatchHandoff(for sessionId: String) {
     pendingWatchLaunchSessionId = sessionId
     sendToWatch(startMessage(for: sessionId), queued: true)
-    publishActiveWorkoutContext()
+    publishContext()
     attemptPendingWatchLaunch()
     emit()
   }
@@ -361,7 +408,7 @@ final class PushlogWatchSessionManager: NSObject {
 
     pendingWatchLaunchSessionId = workout.id
     sendToWatch(startMessage(for: workout.id), queued: true)
-    publishActiveWorkoutContext()
+    publishContext()
     attemptPendingWatchLaunch()
   }
 
@@ -399,7 +446,9 @@ final class PushlogWatchSessionManager: NSObject {
     }
   }
 
-  private func publishActiveWorkoutContext() {
+  /// Leaves the latest of everything where the watch will find it, however
+  /// long it is until it looks.
+  private func publishContext() {
     guard WCSession.isSupported() else { return }
     let session = WCSession.default
     guard handoffPolicy.canTransfer(activationState: session.activationState) else {
@@ -407,10 +456,10 @@ final class PushlogWatchSessionManager: NSObject {
       return
     }
     do {
-      try session.updateApplicationContext(snapshot())
+      try session.updateApplicationContext(context())
     } catch {
       NSLog(
-        "[Pushlog][Watch] Failed to publish workout context: %@",
+        "[Pushlog][Watch] Failed to publish context: %@",
         error.localizedDescription
       )
       // A queued start message and the Watch's sync request remain as fallbacks.
@@ -485,7 +534,10 @@ final class PushlogWatchSessionManager: NSObject {
       handleEffort(message)
     case "addReps":
       handleAddReps(message)
+    case "entries":
+      takeEntries(from: message)
     case "requestSync":
+      takeEntries(from: message)
       resumePendingWatchHandoff()
     case "workoutStopped":
       statusLabel = "WATCH STOPPED"
@@ -526,17 +578,32 @@ final class PushlogWatchSessionManager: NSObject {
       let workout = activeWorkout,
       matches(workout, arguments: message),
       let action = message["action"] as? String,
-      ["pause", "resume", "end"].contains(action)
+      ["pause", "resume", "end", "save"].contains(action)
     else { return }
 
+    if action == "save" { handleEffort(message) }
     controlAction = action
     controlValue = 0
     controlSequence += 1
   }
 
+  /// Keeps reps added on the watch until the app has them in the log. It may
+  /// not be running to be told.
+  private func takeEntries(from message: [String: Any]) {
+    let entries = (message["entries"] as? [Any] ?? []).compactMap(PushlogWatchEntry.init)
+    store.add(entries)
+  }
+
+  /// From a watch app older than this one, which sends reps with no id and
+  /// expects a set to be running.
   private func handleAddReps(_ message: [String: Any]) {
     let count = (message["count"] as? NSNumber)?.intValue ?? 0
     guard count > 0 else { return }
+    guard activeWorkout != nil else {
+      let owner = store.today?["owner"] as? String
+      store.add([PushlogWatchEntry(reps: count, at: Date(), owner: owner)])
+      return
+    }
     controlAction = "addReps"
     controlValue = count
     controlSequence += 1
@@ -561,6 +628,7 @@ final class PushlogWatchSessionManager: NSObject {
     currentActiveCalories = 0
     lastLiveUpdateSent = nil
     refreshWatchState()
+    publishContext()
     emit()
   }
 
@@ -590,6 +658,18 @@ final class PushlogWatchSessionManager: NSObject {
     return score
   }
 
+  /// Everything the watch may need, including what it should show when no set
+  /// is running.
+  private func context() -> [String: Any] {
+    var context = snapshot()
+    if let today = store.today {
+      context["today"] = today
+    } else {
+      context["signedOut"] = true
+    }
+    return context
+  }
+
   private func snapshot() -> [String: Any] {
     if WCSession.isSupported() {
       let session = WCSession.default
@@ -604,7 +684,8 @@ final class PushlogWatchSessionManager: NSObject {
         "activeCalories": currentActiveCalories,
         "controlAction": controlAction,
         "controlValue": controlValue,
-        "controlSequence": controlSequence
+        "controlSequence": controlSequence,
+        "waitingEntries": store.entries.count
       ]
       if let workout = activeWorkout {
         payload["activeSession"] = true
@@ -673,6 +754,9 @@ extension PushlogWatchSessionManager: WCSessionDelegate {
         )
       }
       self.refreshWatchState()
+      // The last thing left for the watch may be from a set that was running
+      // when the app was closed.
+      self.publishContext()
       self.resumePendingWatchHandoff()
       self.emit()
     }
@@ -689,6 +773,9 @@ extension PushlogWatchSessionManager: WCSessionDelegate {
   func sessionWatchStateDidChange(_ session: WCSession) {
     DispatchQueue.main.async {
       self.refreshWatchState()
+      // Nothing can be left for a watch app that is not there yet, so one
+      // that has just been installed has missed today.
+      self.publishContext()
       self.resumePendingWatchHandoff()
       self.emit()
     }
@@ -722,7 +809,7 @@ extension PushlogWatchSessionManager: WCSessionDelegate {
   ) {
     DispatchQueue.main.async {
       self.handleMessage(message)
-      replyHandler(self.snapshot())
+      replyHandler(self.context())
     }
   }
 

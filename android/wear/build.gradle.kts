@@ -29,8 +29,8 @@ android {
         applicationId = "za.co.codecraftsolutions.pushlog"
         minSdk = 30
         targetSdk = 36
-        versionCode = 360120027
-        versionName = "1.2.0"
+        versionCode = 360130028
+        versionName = "1.3.0"
     }
 
     signingConfigs {
@@ -82,6 +82,8 @@ android {
     }
 
     sourceSets.getByName("main").java.srcDir("../shared/src/main/kotlin")
+    // The phone app's type, from the same files.
+    sourceSets.getByName("main").assets.srcDir("../../assets/fonts")
 }
 
 dependencies {
@@ -91,4 +93,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.20")
+    testImplementation("junit:junit:4.13.2")
+    // The one on a watch is only a stub on the computer that runs the tests.
+    testImplementation("org.json:json:20250517")
 }

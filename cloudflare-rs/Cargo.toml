@@ -26,6 +26,9 @@ rsa = { version = "=0.10.0-rc.18" }
 crypto-bigint = "=0.7.5"
 url = "2"
 
+[dev-dependencies]
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+
 [features]
 default = ["console_error_panic_hook"]
 integration-test-auth = []

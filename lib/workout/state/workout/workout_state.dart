@@ -50,6 +50,9 @@ class WorkoutLoaded extends WorkoutState {
     this.isSyncing = false,
     this.syncError,
     this.pendingUndo,
+    this.deletedSessionIds = const [],
+    this.historyClearedAt,
+    this.updatedAt,
   });
 
   final Map<String, int> dayTotals;
@@ -57,24 +60,57 @@ class WorkoutLoaded extends WorkoutState {
   final WorkoutPreferences preferences;
   final DateTime? lastSyncedAt;
   final bool isSyncing;
-  final String? syncError;
+
+  /// Why the last backup did not go through, or null if it did.
+  final ApplicationError? syncError;
   final PendingUndo? pendingUndo;
 
-  int get todayCount {
-    final key = WorkoutBloc.dayKey(DateTime.now());
-    return dayTotals[key] ?? 0;
+  /// Carried so every save can pass them on. See [WorkoutSnapshot].
+  final List<String> deletedSessionIds;
+  final DateTime? historyClearedAt;
+  final DateTime? updatedAt;
+
+  int get todayCount => countOn(DateTime.now());
+
+  int countOn(DateTime date) => dayTotals[dayKeyOf(date)] ?? 0;
+
+  DayLog logOn(DateTime date) => DayLog.of(date, sessions);
+
+  /// One mark for every rep of the day.
+  ///
+  /// Days from before each set was kept only have a total. Those reps are
+  /// drawn as counted, with no depth.
+  List<RepMark> marksOn(DateTime date) {
+    final marks = logOn(date).marks;
+    return [
+      ...marks,
+      for (var rep = marks.length; rep < countOn(date); rep++) RepMark.counted,
+    ];
+  }
+
+  /// The newest reps there are, up to [atMost], oldest of them first.
+  List<RepMark> latestReps({required int atMost}) {
+    final logs = DayLog.group(sessions);
+    final newestFirst = <RepMark>[];
+    for (final key in dayTotals.keys.toList()..sort((a, b) => b.compareTo(a))) {
+      if (newestFirst.length >= atMost) break;
+      final marks = logs[key]?.marks ?? const <RepMark>[];
+      final unknown = (dayTotals[key] ?? 0) - marks.length;
+      newestFirst.addAll([
+        for (var rep = 0; rep < unknown; rep++) RepMark.counted,
+        ...marks.reversed,
+      ]);
+    }
+    return newestFirst.take(atMost).toList().reversed.toList();
   }
 
   int get streak {
-    var cursor = startOfDay(DateTime.now());
-    final todayKey = WorkoutBloc.dayKey(cursor);
-    if ((dayTotals[todayKey] ?? 0) == 0) {
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
+    var cursor = dateOnly(DateTime.now());
+    if (countOn(cursor) == 0) cursor = addDays(cursor, -1);
     var count = 0;
-    while ((dayTotals[WorkoutBloc.dayKey(cursor)] ?? 0) > 0) {
+    while (countOn(cursor) > 0) {
       count++;
-      cursor = cursor.subtract(const Duration(days: 1));
+      cursor = addDays(cursor, -1);
     }
     return count;
   }
@@ -83,65 +119,51 @@ class WorkoutLoaded extends WorkoutState {
     return preferences.trainingPlan?.sessionFor(DateTime.now());
   }
 
+  /// Sessions the plan asks for between Monday and Sunday this week.
   int get plannedSessionsThisWeek {
     final plan = preferences.trainingPlan;
     if (plan == null) return 0;
-    final now = startOfDay(DateTime.now());
-    final monday = now.subtract(Duration(days: now.weekday - 1));
-    return List.generate(DateTime.daysPerWeek, (offset) {
-      return monday.add(Duration(days: offset));
-    }).where(plan.isTrainingDay).length;
+    final monday = mondayOf(DateTime.now());
+    return [
+      for (var day = 0; day < DateTime.daysPerWeek; day++) addDays(monday, day),
+    ].where(plan.isTrainingDay).length;
   }
 
-  int get completedPlannedSessionsThisWeek {
-    final plan = preferences.trainingPlan;
-    if (plan == null) return 0;
-    final now = startOfDay(DateTime.now());
-    final monday = now.subtract(Duration(days: now.weekday - 1));
-    var completed = 0;
-    for (var offset = 0; offset < DateTime.daysPerWeek; offset++) {
-      final date = monday.add(Duration(days: offset));
-      if (date.isAfter(now) || !plan.isTrainingDay(date)) continue;
-      if ((dayTotals[WorkoutBloc.dayKey(date)] ?? 0) > 0) completed++;
+  /// Days trained this week, up to the number planned.
+  ///
+  /// Any day counts. Someone who trains on Tuesday instead of Monday has
+  /// done the session, and the plan says as much.
+  int get sessionsDoneThisWeek {
+    final planned = plannedSessionsThisWeek;
+    final now = DateTime.now();
+    final monday = mondayOf(now);
+    var done = 0;
+    for (var day = 0; day < now.weekday; day++) {
+      if (isSessionDone(addDays(monday, day))) done++;
     }
-    return completed;
+    return done > planned ? planned : done;
   }
 
-  String get consistencyValue {
-    return switch (preferences.trainingPlan?.profile.consistencyPreference) {
-      ConsistencyPreference.weeklyPlan ||
-      ConsistencyPreference.scheduledSessions =>
-        '$completedPlannedSessionsThisWeek/$plannedSessionsThisWeek',
-      ConsistencyPreference.none => '$activeDaysThisWeek',
-      null => streak.toString().padLeft(2, '0'),
-    };
-  }
-
-  String get consistencyLabel {
-    return switch (preferences.trainingPlan?.profile.consistencyPreference) {
-      ConsistencyPreference.weeklyPlan => 'THIS WEEK',
-      ConsistencyPreference.scheduledSessions => 'ON PLAN',
-      ConsistencyPreference.none => 'ACTIVE DAYS',
-      null => 'STREAK',
-    };
-  }
-
-  int get activeDaysThisWeek {
-    final now = startOfDay(DateTime.now());
-    final monday = now.subtract(Duration(days: now.weekday - 1));
-    return List.generate(DateTime.daysPerWeek, (index) {
-      final date = monday.add(Duration(days: index));
-      return date.isAfter(now) ? 0 : (dayTotals[WorkoutBloc.dayKey(date)] ?? 0);
-    }).where((count) => count > 0).length;
+  /// A past day with any reps is a session done. Today only becomes one when
+  /// its reps are finished, so it does not claim to be done after one.
+  bool isSessionDone(DateTime date) {
+    final reps = countOn(date);
+    if (reps == 0) return false;
+    if (!isSameDay(date, DateTime.now())) return true;
+    final session = preferences.trainingPlan?.sessionFor(date);
+    return session == null ||
+        !session.isTrainingDay ||
+        reps >= session.totalReps;
   }
 
   int get weekCount {
-    final now = startOfDay(DateTime.now());
-    final monday = now.subtract(Duration(days: now.weekday - 1));
-    return List.generate(now.weekday, (index) {
-      final date = monday.add(Duration(days: index));
-      return dayTotals[WorkoutBloc.dayKey(date)] ?? 0;
-    }).fold(0, (total, count) => total + count);
+    final now = DateTime.now();
+    final monday = mondayOf(now);
+    var total = 0;
+    for (var day = 0; day < now.weekday; day++) {
+      total += countOn(addDays(monday, day));
+    }
+    return total;
   }
 
   int get bestDay {
@@ -153,46 +175,17 @@ class WorkoutLoaded extends WorkoutState {
 
   int get totalAllTime => dayTotals.values.fold(0, (sum, v) => sum + v);
 
-  List<DaySummary> get weekSummary {
-    final today = startOfDay(DateTime.now());
-    return List.generate(7, (i) {
-      final date = today.subtract(Duration(days: 6 - i));
-      final key = WorkoutBloc.dayKey(date);
-      return DaySummary(
-        date: date,
-        count: dayTotals[key] ?? 0,
-        isToday: i == 6,
-      );
-    });
-  }
-
-  List<HistoryEntry> get historyEntries {
-    final todayKey = WorkoutBloc.dayKey(DateTime.now());
-    final entries =
-        dayTotals.entries
-            .map((e) {
-              final date = parseDate(e.key);
-              if (date == null) return null;
-              return HistoryEntry(
-                date: date,
-                count: e.value,
-                isToday: e.key == todayKey,
-              );
-            })
-            .whereType<HistoryEntry>()
-            .toList()
-          ..sort((a, b) => b.date.compareTo(a.date));
-    return entries;
-  }
-
   WorkoutLoaded copyWith({
     Map<String, int>? dayTotals,
     List<WorkoutSession>? sessions,
     WorkoutPreferences? preferences,
     DateTime? lastSyncedAt,
     bool? isSyncing,
-    String? Function()? syncError,
+    ApplicationError? Function()? syncError,
     PendingUndo? Function()? pendingUndo,
+    List<String>? deletedSessionIds,
+    DateTime? historyClearedAt,
+    DateTime? Function()? updatedAt,
   }) => WorkoutLoaded(
     dayTotals: dayTotals ?? this.dayTotals,
     sessions: sessions ?? this.sessions,
@@ -201,18 +194,10 @@ class WorkoutLoaded extends WorkoutState {
     isSyncing: isSyncing ?? this.isSyncing,
     syncError: syncError != null ? syncError() : this.syncError,
     pendingUndo: pendingUndo != null ? pendingUndo() : this.pendingUndo,
+    deletedSessionIds: deletedSessionIds ?? this.deletedSessionIds,
+    historyClearedAt: historyClearedAt ?? this.historyClearedAt,
+    updatedAt: updatedAt != null ? updatedAt() : this.updatedAt,
   );
-
-  static DateTime startOfDay(DateTime date) =>
-      DateTime(date.year, date.month, date.day);
-
-  static DateTime? parseDate(String key) {
-    try {
-      return DateTime.parse(key);
-    } on FormatException {
-      return null;
-    }
-  }
 
   @override
   List<Object?> get props => [
@@ -223,6 +208,9 @@ class WorkoutLoaded extends WorkoutState {
     isSyncing,
     syncError,
     pendingUndo,
+    deletedSessionIds,
+    historyClearedAt,
+    updatedAt,
   ];
 }
 

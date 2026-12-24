@@ -15,6 +15,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pushlog/core/configs/app_environment.dart';
+import 'package:pushlog/core/services/bundled_licences.dart';
 import 'package:pushlog/firebase_options.dart';
 import 'package:pushlog/injection.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -103,6 +104,7 @@ Future<void> _startApp(
   if (kDebugMode) log('Injection configured');
 
   Bloc.observer = const AppBlocObserver();
+  registerBundledLicences();
 
   runApp(await builder());
 }

@@ -3,5 +3,2089 @@
     "appTitle": "Pushlog",
     "@appTitle": {
         "description": "The application title."
-    }
+    },
+    "back": "Back",
+    "close": "Close",
+    "cancel": "Cancel",
+    "undo": "Undo",
+    "tryAgain": "Try again",
+    "save": "Save",
+    "done": "Done",
+    "you": "You",
+    "tabToday": "Today",
+    "tabHistory": "History",
+    "tabFriends": "Friends",
+    "tabYou": "You",
+    "loading": "Loading",
+    "loadFailedTitle": "Your training didn’t load",
+    "loadFailedHelp": "Pushlog can’t reach your backup, and there’s no copy on this phone yet. Check your connection, then try again.",
+    "weekOf": "Week {week} of {weeks}",
+    "@weekOf": {
+        "description": "Beside the date on Today. Opens the plan.",
+        "placeholders": {
+            "week": {
+                "type": "int"
+            },
+            "weeks": {
+                "type": "int"
+            }
+        }
+    },
+    "openPlan": "Open your plan",
+    "@openPlan": {
+        "description": "Beside the date on Today. Opens the plan."
+    },
+    "setsOf": "{sets, plural, =1{1 set} other{{sets} sets}} of {reps}",
+    "@setsOf": {
+        "description": "Beside the date on Today. Opens the plan.",
+        "placeholders": {
+            "sets": {
+                "type": "int"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "setsOfOnKnees": "{sets, plural, =1{1 set} other{{sets} sets}} of {reps}, on your knees",
+    "@setsOfOnKnees": {
+        "description": "Beside the date on Today. Opens the plan.",
+        "placeholders": {
+            "sets": {
+                "type": "int"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "setNumber": "Set {set}",
+    "@setNumber": {
+        "description": "Beside the date on Today. Opens the plan.",
+        "placeholders": {
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "progressOf": "{done} of {total}",
+    "@progressOf": {
+        "description": "Beside the date on Today. Opens the plan.",
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "startWithSet": "Start with set {set}",
+    "@startWithSet": {
+        "description": "Today, before the first rep.",
+        "placeholders": {
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "toGoInSet": "{reps} to go in set {set}",
+    "@toGoInSet": {
+        "description": "Today, before the first rep.",
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            },
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "countSet": "Count set {set}",
+    "@countSet": {
+        "description": "Today, before the first rep.",
+        "placeholders": {
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "slideToAdd": "Slide to add by hand",
+    "@slideToAdd": {
+        "description": "Today, before the first rep."
+    },
+    "addByHand": "Add reps by hand",
+    "@addByHand": {
+        "description": "Today, before the first rep."
+    },
+    "addingByHand": "Adding {reps} by hand",
+    "@addingByHand": {
+        "description": "Today, before the first rep.",
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "leftAfterThis": "{reps, plural, =0{Finishes the day} other{{reps} left after this}}",
+    "@leftAfterThis": {
+        "description": "Today, before the first rep.",
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "logReps": "{reps, plural, =1{Log 1 rep} other{Log {reps} reps}}",
+    "@logReps": {
+        "description": "Today, before the first rep.",
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "repsLogged": "{reps, plural, =1{1 rep added} other{{reps} reps added}}",
+    "@repsLogged": {
+        "description": "Today, before the first rep.",
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "repsLoggedDetail": "{left, plural, =0{That’s today finished} other{{left} to go today}}",
+    "@repsLoggedDetail": {
+        "description": "Today, before the first rep.",
+        "placeholders": {
+            "left": {
+                "type": "int"
+            }
+        }
+    },
+    "repsLoggedToday": "{reps} today",
+    "@repsLoggedToday": {
+        "description": "Today, before the first rep.",
+        "placeholders": {
+            "reps": {
+                "type": "String"
+            }
+        }
+    },
+    "raceAhead": "{name} is {reps} ahead",
+    "@raceAhead": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "raceWouldBeAhead": "{name} would be {reps} ahead",
+    "@raceWouldBeAhead": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "raceLevel": "Level with {name}",
+    "@raceLevel": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "raceWouldBeLevel": "You’d draw level with {name}",
+    "@raceWouldBeLevel": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "raceLeading": "You’re {reps} ahead of {name}",
+    "@raceLeading": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "raceWouldLead": "You’d be {reps} ahead of {name}",
+    "@raceWouldLead": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "raceNobodyYet": "Nobody has started yet",
+    "raceNobodyYetDetail": "First rep takes the lead",
+    "raceRank": "{rank} of {total}",
+    "@raceRank": {
+        "placeholders": {
+            "rank": {
+                "type": "String"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "raceAlone": "Race a friend",
+    "raceAloneDetail": "See each other’s reps, set by set",
+    "raceOpen": "Open friends",
+    "ordinal": "{form, select, one{{n}st} two{{n}nd} few{{n}rd} other{{n}th}}",
+    "@ordinal": {
+        "description": "form is one, two, few or other, worked out by ordinalForm.",
+        "placeholders": {
+            "form": {
+                "type": "String"
+            },
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "doneForToday": "Done for today",
+    "doneSummary": "{sets, plural, =1{1 set} other{{sets} sets}} in {time}. Extra reps still count.",
+    "@doneSummary": {
+        "placeholders": {
+            "sets": {
+                "type": "int"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "doneSummaryAcross": "{sets, plural, =1{1 set} other{{sets} sets}} between {from} and {to}. Extra reps still count.",
+    "@doneSummaryAcross": {
+        "placeholders": {
+            "sets": {
+                "type": "int"
+            },
+            "from": {
+                "type": "String"
+            },
+            "to": {
+                "type": "String"
+            }
+        }
+    },
+    "doneSummaryPlain": "Extra reps still count.",
+    "minutes": "{n, plural, =1{1 minute} other{{n} minutes}}",
+    "@minutes": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "hoursAndMinutes": "{hours} h {minutes} min",
+    "@hoursAndMinutes": {
+        "placeholders": {
+            "hours": {
+                "type": "int"
+            },
+            "minutes": {
+                "type": "int"
+            }
+        }
+    },
+    "lessThanAMinute": "under a minute",
+    "extraReps": "Extra reps",
+    "doneBehind": "{reps} behind {name}",
+    "@doneBehind": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "doneAhead": "{reps} ahead of {name}",
+    "@doneAhead": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "doneLevel": "Level with {name}",
+    "@doneLevel": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "restDay": "Rest",
+    "restLead": "Nothing to make up today",
+    "restLeadWithReps": "{reps, plural, =1{1 extra rep today} other{{reps} extra reps today}}",
+    "@restLeadWithReps": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "restWeekReps": "{reps} reps this week",
+    "@restWeekReps": {
+        "placeholders": {
+            "reps": {
+                "type": "String"
+            }
+        }
+    },
+    "restWeekSessions": "{done} of {planned, plural, =1{1 session} other{{planned} sessions}}",
+    "@restWeekSessions": {
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "planned": {
+                "type": "int"
+            }
+        }
+    },
+    "restNext": "{day}: {sets}",
+    "@restNext": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            },
+            "sets": {
+                "type": "String"
+            }
+        }
+    },
+    "testWeek": "Test week",
+    "addExtraReps": "Add extra reps",
+    "planFinishedTitle": "You finished your plan",
+    "planFinishedLead": "{weeks} weeks, finished",
+    "@planFinishedLead": {
+        "placeholders": {
+            "weeks": {
+                "type": "int"
+            }
+        }
+    },
+    "planFinishedHelp": "You reached the end of your plan. Make a new one from what you can do now.",
+    "makeNewPlan": "Make a new plan",
+    "testDueHelp": "See how many you can do in a row. The plan moves with it.",
+    "testDueAction": "Test your best",
+    "addRepsTitle": "Extra reps",
+    "addRepsHelp": "Already done them? Add the number here.",
+    "addRepsAction": "{reps, plural, =1{Add 1 rep} other{Add {reps} reps}}",
+    "@addRepsAction": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "countThem": "Count them instead",
+    "oneMore": "One more",
+    "oneFewer": "One fewer",
+    "setSpoken": "Set {set}, {done} of {total}",
+    "@setSpoken": {
+        "description": "Read out for a lane of reps.",
+        "placeholders": {
+            "set": {
+                "type": "int"
+            },
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "setSpokenDone": "Set {set}, {total} reps, finished at {time}",
+    "@setSpokenDone": {
+        "description": "Read out for a lane of reps.",
+        "placeholders": {
+            "set": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "countSpoken": "{done} of {total} reps today",
+    "@countSpoken": {
+        "description": "Read out for a lane of reps.",
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "addByHandValue": "{reps, plural, =0{None} =1{1 rep} other{{reps} reps}}",
+    "@addByHandValue": {
+        "description": "Read out for a lane of reps.",
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "today": "Today",
+    "@today": {
+        "description": "Read out for a lane of reps."
+    },
+    "raceSpoken": "{name}, {reps} reps today",
+    "@raceSpoken": {
+        "description": "Read out for a lane of reps.",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "raceMe": "You",
+    "@raceMe": {
+        "description": "Read out for a lane of reps."
+    },
+    "yourPlan": "Your plan",
+    "raceOffline": "Can’t reach your friends",
+    "raceOfflineDetail": "Your reps are safe on this phone",
+    "extraRepsMakes": "That makes",
+    "countTitleSet": "Set {set}, {reps, plural, =1{1 rep to go} other{{reps} reps to go}}",
+    "@countTitleSet": {
+        "placeholders": {
+            "set": {
+                "type": "int"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "countTitleSetOpen": "Set {set}",
+    "@countTitleSetOpen": {
+        "placeholders": {
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "countTitleExtra": "Extra reps",
+    "countTitleTest": "Test your best",
+    "positionFloorTitle": "Put the phone on the floor",
+    "positionFloorHelp": "Screen up, under your face. Counting won’t start while you’re holding it.",
+    "positionLeanTitle": "Lean over the phone",
+    "positionLeanHelp": "Arms straight, with your hands either side of it. You’ll see yourself on the screen.",
+    "positionHighTitle": "Straighten your arms",
+    "positionHighHelp": "Counting starts from the top of a push-up, with your face as far from the phone as it goes.",
+    "positionHoldTitle": "Hold still at the top",
+    "positionHoldHelp": "Arms straight, face over the phone. Counting starts by itself when the ring closes, so your hands stay on the floor.",
+    "positionHoldSpoken": "{percent} percent",
+    "@positionHoldSpoken": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "measureAgain": "Measure again",
+    "startAnyway": "Start anyway",
+    "countByHand": "Count by hand",
+    "cameraPrivate": "The camera picture never leaves this phone",
+    "cameraDeniedTitle": "The camera is switched off",
+    "cameraDeniedHelp": "Pushlog counts by watching your face come closer. Allow the camera in your phone’s settings, or tap the screen for each rep instead.",
+    "cameraMissingTitle": "No front camera here",
+    "cameraMissingHelp": "You can still count a set. Tap the screen once for each rep.",
+    "openSettings": "Open settings",
+    "countDown": "Down to the ring",
+    "countUp": "Deep enough. Push up.",
+    "countShallow": "Go down to the ring for it to count",
+    "countSetFull": "That’s the set. Extra reps count too.",
+    "countTap": "Tap anywhere for each rep",
+    "countPaused": "Paused",
+    "countPausedHelp": "The clock has stopped. Take your time.",
+    "countLost": "Can’t see your face",
+    "countLostHelp": "{reps, plural, =0{Move back over the phone.} =1{Move back over the phone. Your 1 rep is safe.} other{Move back over the phone. Your {reps} are safe.}}",
+    "@countLostHelp": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "pause": "Pause",
+    "resume": "Resume",
+    "endSet": "End set",
+    "endTest": "That’s my best",
+    "heartRateSpoken": "Heart rate {bpm}",
+    "@heartRateSpoken": {
+        "placeholders": {
+            "bpm": {
+                "type": "int"
+            }
+        }
+    },
+    "timeSpoken": "Time {time}",
+    "@timeSpoken": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "discardTitle": "{reps, plural, =1{Discard 1 rep?} other{Discard {reps} reps?}}",
+    "@discardTitle": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "discardHelp": "They won’t be saved, and they can’t be brought back.",
+    "discard": "Discard",
+    "keepGoing": "Keep going",
+    "reviewByCamera": "Set {set}, counted by camera",
+    "@reviewByCamera": {
+        "placeholders": {
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "reviewByHand": "Set {set}, counted by hand",
+    "@reviewByHand": {
+        "placeholders": {
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "reviewExtraByCamera": "Extra reps, counted by camera",
+    "reviewExtraByHand": "Extra reps, counted by hand",
+    "reviewTest": "Your best in a row",
+    "fixCount": "Fix the count",
+    "depthDeepest": "Deepest {percent}%",
+    "@depthDeepest": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "depthLast": "Last rep {percent}%",
+    "@depthLast": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "depthUnknown": "Depth isn’t measured by hand",
+    "statTotalTime": "total time",
+    "statEachRep": "each rep",
+    "statHeartRate": "heart rate",
+    "statKcal": "kcal",
+    "statByHand": "by hand",
+    "secondsLong": "{seconds} s",
+    "@secondsLong": {
+        "placeholders": {
+            "seconds": {
+                "type": "String"
+            }
+        }
+    },
+    "effortTitle": "How hard was it?",
+    "effortUnset": "Tap a bar",
+    "effortValue": "{score}, {word}",
+    "@effortValue": {
+        "placeholders": {
+            "score": {
+                "type": "int"
+            },
+            "word": {
+                "type": "String"
+            }
+        }
+    },
+    "effortLight": "light",
+    "effortModerate": "moderate",
+    "effortHard": "hard",
+    "effortAllOut": "all out",
+    "reviewToday": "Today",
+    "reviewTodayOf": "{done} of {total}",
+    "@reviewTodayOf": {
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "reviewTodayDone": "{done} of {total}, done",
+    "@reviewTodayDone": {
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "reviewTodayPlain": "{reps, plural, =1{1 rep} other{{reps} reps}}",
+    "@reviewTodayPlain": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "reviewGap": "Gap to {name}",
+    "@reviewGap": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "reviewLead": "Lead over {name}",
+    "@reviewLead": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "reviewGapValue": "{reps, plural, =0{Level} =1{1 rep} other{{reps} reps}}",
+    "@reviewGapValue": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "reviewPlanNext": "Plan from next week",
+    "appleHealth": "Apple Health",
+    "healthConnect": "Health Connect",
+    "healthSavesAs": "Strength training",
+    "saveReps": "{reps, plural, =1{Save 1 rep} other{Save {reps} reps}}",
+    "@saveReps": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "healthFailed": "Saved, but not to {app}",
+    "@healthFailed": {
+        "placeholders": {
+            "app": {
+                "type": "String"
+            }
+        }
+    },
+    "healthFailedHelp": "Check that Pushlog may write workouts in {app}.",
+    "@healthFailedHelp": {
+        "placeholders": {
+            "app": {
+                "type": "String"
+            }
+        }
+    },
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "historyRepsOnDays": "{reps, plural, =1{rep} other{reps}} on {days, plural, =1{1 day} other{{days} days}}",
+    "@historyRepsOnDays": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            },
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "historyBestAverage": "Best {best}, average {average}",
+    "@historyBestAverage": {
+        "placeholders": {
+            "best": {
+                "type": "String"
+            },
+            "average": {
+                "type": "String"
+            }
+        }
+    },
+    "historyMonthEmpty": "Nothing yet this month",
+    "historyMonthEmptyPast": "No reps this month",
+    "historyEmptyTitle": "Your first set starts this page",
+    "historyEmptyHelp": "Every day you train gets a row here, with a mark for each rep.",
+    "historyRestDays": "{days} days without reps",
+    "@historyRestDays": {
+        "placeholders": {
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "historyPlanStarted": "Plan started {day}",
+    "@historyPlanStarted": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            }
+        }
+    },
+    "historyDaySpoken": "{day}, {reps, plural, =1{1 rep} other{{reps} reps}}",
+    "@historyDaySpoken": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "historyRestSpoken": "{day}, no reps",
+    "@historyRestSpoken": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            }
+        }
+    },
+    "weightLinkEmpty": "Log your weight",
+    "weightLinkEmptyHelp": "See it next to your reps",
+    "dayByCamera": "Counted by camera",
+    "dayByHand": "Added by hand",
+    "dayMixed": "Camera and by hand",
+    "daySets": "{sets, plural, =1{1 set} other{{sets} sets}}",
+    "@daySets": {
+        "placeholders": {
+            "sets": {
+                "type": "int"
+            }
+        }
+    },
+    "daySetsIn": "{sets, plural, =1{1 set} other{{sets} sets}} in {time}",
+    "@daySetsIn": {
+        "placeholders": {
+            "sets": {
+                "type": "int"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "dayEffort": "Effort {effort}",
+    "@dayEffort": {
+        "placeholders": {
+            "effort": {
+                "type": "String"
+            }
+        }
+    },
+    "dayAverageDepth": "Average depth {percent}%",
+    "@dayAverageDepth": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "dayRepPicked": "Rep {rep}: {percent}% deep, {seconds} s",
+    "@dayRepPicked": {
+        "placeholders": {
+            "rep": {
+                "type": "int"
+            },
+            "percent": {
+                "type": "int"
+            },
+            "seconds": {
+                "type": "String"
+            }
+        }
+    },
+    "dayRepPickedNoTime": "Rep {rep}: {percent}% deep",
+    "@dayRepPickedNoTime": {
+        "placeholders": {
+            "rep": {
+                "type": "int"
+            },
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "dayRepByHand": "Rep {rep}: added by hand",
+    "@dayRepByHand": {
+        "placeholders": {
+            "rep": {
+                "type": "int"
+            }
+        }
+    },
+    "dayRepCounted": "Rep {rep}: depth wasn’t saved yet",
+    "@dayRepCounted": {
+        "placeholders": {
+            "rep": {
+                "type": "int"
+            }
+        }
+    },
+    "dayShallower": "Your reps got shallower in set {set}, from {from}% at the start to {to}% by the end. Every one still counted.",
+    "@dayShallower": {
+        "placeholders": {
+            "set": {
+                "type": "int"
+            },
+            "from": {
+                "type": "int"
+            },
+            "to": {
+                "type": "int"
+            }
+        }
+    },
+    "dayShallowerOne": "Your reps got shallower, from {from}% at the start to {to}% by the end. Every one still counted.",
+    "@dayShallowerOne": {
+        "placeholders": {
+            "from": {
+                "type": "int"
+            },
+            "to": {
+                "type": "int"
+            }
+        }
+    },
+    "daySteady": "Your depth held steady from the first rep to the last.",
+    "dayOld": "This day is from before Pushlog kept each set, so only the total is left.",
+    "statAddedByHand": "added by hand",
+    "fixSet": "Fix set {set}",
+    "@fixSet": {
+        "placeholders": {
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "deleteSet": "Delete set {set}",
+    "@deleteSet": {
+        "placeholders": {
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "deleteSetTitle": "Delete set {set}?",
+    "@deleteSetTitle": {
+        "placeholders": {
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "deleteSetHelp": "{reps, plural, =1{Its 1 rep leaves your history and your friends’ boards. It can’t be brought back.} other{Its {reps} reps leave your history and your friends’ boards. They can’t be brought back.}}",
+    "@deleteSetHelp": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "fixSetTitle": "How many did you do?",
+    "fixSetHelp": "Saved as {reps} at {time}",
+    "@fixSetHelp": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "minutesAndSeconds": "{minutes} min {seconds} s",
+    "@minutesAndSeconds": {
+        "placeholders": {
+            "minutes": {
+                "type": "int"
+            },
+            "seconds": {
+                "type": "int"
+            }
+        }
+    },
+    "weightTitle": "Weight and training",
+    "weightDown": "Down {change}",
+    "@weightDown": {
+        "placeholders": {
+            "change": {
+                "type": "String"
+            }
+        }
+    },
+    "weightUp": "Up {change}",
+    "@weightUp": {
+        "placeholders": {
+            "change": {
+                "type": "String"
+            }
+        }
+    },
+    "weightSame": "No change",
+    "weightInDays": "in 28 days",
+    "weightLinkChange": "{change} in 28 days",
+    "@weightLinkChange": {
+        "placeholders": {
+            "change": {
+                "type": "String"
+            }
+        }
+    },
+    "weightFirst": "First weigh-in",
+    "weightNone": "No weigh-ins yet",
+    "weightNoneHelp": "Log it once a week and it shows here, above the reps you did that week.",
+    "weightLog": "Log weight",
+    "weightLess": "In weeks with more reps, you weighed less",
+    "weightMore": "In weeks with more reps, you weighed more",
+    "weightNoPattern": "No clear link between reps and weight",
+    "weightPatternHelp": "A pattern over {weeks} weeks, not proof that one caused the other. Correlation {value}.",
+    "@weightPatternHelp": {
+        "placeholders": {
+            "weeks": {
+                "type": "int"
+            },
+            "value": {
+                "type": "String"
+            }
+        }
+    },
+    "weightNoPatternHelp": "Over {weeks} weeks. Correlation {value}, where 0 means none.",
+    "@weightNoPatternHelp": {
+        "placeholders": {
+            "weeks": {
+                "type": "int"
+            },
+            "value": {
+                "type": "String"
+            }
+        }
+    },
+    "weightPatternSoon": "Too early to see a pattern",
+    "weightPatternSoonHelp": "It takes 4 weeks with both reps and a weigh-in. You have {weeks}.",
+    "@weightPatternSoonHelp": {
+        "placeholders": {
+            "weeks": {
+                "type": "int"
+            }
+        }
+    },
+    "weightWeek": "Week of {day}",
+    "@weightWeek": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            }
+        }
+    },
+    "weightWeekHelp": "{weight} on average, and {reps, plural, =0{no reps} =1{1 rep} other{{reps} reps}}",
+    "@weightWeekHelp": {
+        "placeholders": {
+            "weight": {
+                "type": "String"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "weightWeekNoWeight": "No weigh-in, and {reps, plural, =0{no reps} =1{1 rep} other{{reps} reps}}",
+    "@weightWeekNoWeight": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "weightChartSpoken": "Weight and reps by week",
+    "weightGoal": "Goal",
+    "weightGoalLose": "Lose",
+    "weightGoalHold": "Stay the same",
+    "weightGoalGain": "Gain",
+    "weightGoalHelp": "Friends you share with see this beside your change.",
+    "weightFriendsSee": "Friends see",
+    "weightSeeNothing": "Nothing",
+    "weightSeeNothingHelp": "Your weight stays between you and this app.",
+    "weightSeeChange": "Change only, not my weight",
+    "weightSeeChangeHelp": "How much you’ve gone up or down in 28 days, and your goal.",
+    "weightSeeAll": "Change and my weight",
+    "weightSeeAllHelp": "Your latest weigh-in as well.",
+    "weightUnit": "Unit",
+    "unitKg": "Kilograms",
+    "unitLb": "Pounds",
+    "kg": "kg",
+    "lb": "lb",
+    "weightToday": "Weight today",
+    "weightTypeIt": "Type it",
+    "weightUseRuler": "Use the ruler",
+    "weightSave": "Save {weight}",
+    "@weightSave": {
+        "placeholders": {
+            "weight": {
+                "type": "String"
+            }
+        }
+    },
+    "weightLessThan": "{change} less than {when}",
+    "@weightLessThan": {
+        "placeholders": {
+            "change": {
+                "type": "String"
+            },
+            "when": {
+                "type": "String"
+            }
+        }
+    },
+    "weightMoreThan": "{change} more than {when}",
+    "@weightMoreThan": {
+        "placeholders": {
+            "change": {
+                "type": "String"
+            },
+            "when": {
+                "type": "String"
+            }
+        }
+    },
+    "weightSameAs": "Same as {when}",
+    "@weightSameAs": {
+        "placeholders": {
+            "when": {
+                "type": "String"
+            }
+        }
+    },
+    "weightLastDay": "last {weekday}",
+    "@weightLastDay": {
+        "placeholders": {
+            "weekday": {
+                "type": "String"
+            }
+        }
+    },
+    "weightYesterday": "yesterday",
+    "weightOnDay": "on {day}",
+    "@weightOnDay": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            }
+        }
+    },
+    "weightSlideHint": "Slide the ruler, or type it",
+    "weightPrivate": "Friends can’t see your weight",
+    "weightChangeOnly": "Friends see the change, never this number",
+    "weightShared": "Friends you share with will see this number",
+    "weightRange": "Enter a weight between {low} and {high}",
+    "@weightRange": {
+        "placeholders": {
+            "low": {
+                "type": "String"
+            },
+            "high": {
+                "type": "String"
+            }
+        }
+    },
+    "weightNotSaved": "That didn’t save. Try again.",
+    "dayHintBoth": "Tap a set to choose it. Slide to read each rep.",
+    "dayHintSets": "Tap a set to choose it.",
+    "dayHintReps": "Slide along the marks to see each rep.",
+    "daySetSpoken": "Set {set}, {reps, plural, =1{1 rep} other{{reps} reps}}",
+    "@daySetSpoken": {
+        "placeholders": {
+            "set": {
+                "type": "int"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "dayInHealth": "Saved to {app} as strength training",
+    "@dayInHealth": {
+        "placeholders": {
+            "app": {
+                "type": "String"
+            }
+        }
+    },
+    "setLane": "Set {set}",
+    "@setLane": {
+        "placeholders": {
+            "set": {
+                "type": "int"
+            }
+        }
+    },
+    "fixSetSave": "{reps, plural, =1{Save 1 rep} other{Save {reps} reps}}",
+    "@fixSetSave": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "friendsTitle": "Friends",
+    "addFriend": "Add a friend",
+    "friendRequests": "{count, plural, =1{1 request} other{{count} requests}}",
+    "@friendRequests": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "boardCatch": "{gap, plural, =1{1 rep} other{{gap} reps}} to catch {name}",
+    "@boardCatch": {
+        "placeholders": {
+            "gap": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "boardLead": "You lead {name} by {gap}",
+    "@boardLead": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "gap": {
+                "type": "int"
+            }
+        }
+    },
+    "boardLevel": "You and {name} are level",
+    "@boardLevel": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "boardNobody": "First rep takes the lead",
+    "boardEveryone": "Show all {count}",
+    "@boardEveryone": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "weekLedBy": "{name} leads the week",
+    "@weekLedBy": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "weekLedByYou": "You lead the week",
+    "weekTied": "The week is tied",
+    "weekNobody": "Nobody has started the week",
+    "columnWeek": "Week",
+    "columnAllTime": "All time",
+    "weekRowSpoken": "{name}, {week} this week, {total} all time",
+    "@weekRowSpoken": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "week": {
+                "type": "String"
+            },
+            "total": {
+                "type": "String"
+            }
+        }
+    },
+    "weighIns": "Weigh-ins",
+    "weighInsSpan": "Last 28 days",
+    "weighInsEmpty": "Friends who share their weight change show up here after two weigh-ins in 28 days.",
+    "weighInsOffline": "Weigh-ins didn’t load. Your reps are fine.",
+    "weighInLosing": "Losing",
+    "weighInHolding": "Holding",
+    "weighInGaining": "Gaining",
+    "weighInCount": "{goal}, {count, plural, =1{1 weigh-in} other{{count} weigh-ins}}",
+    "@weighInCount": {
+        "placeholders": {
+            "goal": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "weighInAt": "{goal}, now {weight}",
+    "@weighInAt": {
+        "placeholders": {
+            "goal": {
+                "type": "String"
+            },
+            "weight": {
+                "type": "String"
+            }
+        }
+    },
+    "friendsPrivate": "Only friends you accept can see your reps",
+    "friendsAloneTitle": "Open lanes next to yours",
+    "friendsAloneHelp": "Add someone and you’ll each see the other’s reps, set by set. Nobody else can.",
+    "findByUsername": "Find someone by username",
+    "usernameHint": "username",
+    "clearSearch": "Clear",
+    "sendYours": "Or send them yours",
+    "shareAction": "Share",
+    "shareText": "Race me on Pushlog. I’m @{username}.\n{link}",
+    "@shareText": {
+        "placeholders": {
+            "username": {
+                "type": "String"
+            },
+            "link": {
+                "type": "String"
+            }
+        }
+    },
+    "friendWantsToJoin": "{name} wants to join you",
+    "@friendWantsToJoin": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "friendAskedToday": "Asked today",
+    "friendAskedYesterday": "Asked yesterday",
+    "friendAskedOn": "Asked on {day}",
+    "@friendAskedOn": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            }
+        }
+    },
+    "decline": "Decline",
+    "acceptAndShare": "Accept and share reps",
+    "accept": "Accept",
+    "declineTitle": "Decline {name}?",
+    "@declineTitle": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "declineHelp": "The request leaves your list. Only they can send it again.",
+    "sendRequest": "Send request",
+    "requestWaiting": "Waiting",
+    "alreadyFriends": "Friends",
+    "waitingForReply": "Waiting for a reply",
+    "canSeeYourReps": "Can see your reps",
+    "report": "Report",
+    "remove": "Remove",
+    "removeNote": "Removing someone takes you both off each other’s board. Reporting also blocks them.",
+    "searchShort": "Type at least 2 letters",
+    "searchNobody": "No one has that username",
+    "searchFailed": "Search didn’t work. Check your connection.",
+    "removeTitle": "Remove {name}?",
+    "@removeTitle": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "removeHelp": "You’ll drop off each other’s boards. Adding them back means a new request, and they have to accept it.",
+    "reportTitle": "Report and block {name}?",
+    "@reportTitle": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "reportHelp": "We’ll look into it. They come off your board, and neither of you can find or add the other again.",
+    "reportAction": "Report and block",
+    "reportDone": "Reported and blocked",
+    "reportDoneHelp": "They can’t find or add you any more.",
+    "reportFailed": "The report didn’t send",
+    "cancelRequestTitle": "Cancel your request to {name}?",
+    "@cancelRequestTitle": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "cancelRequestHelp": "They’ll stop seeing it. You can send another one later.",
+    "cancelRequest": "Cancel request",
+    "keepIt": "Keep it",
+    "didNotWork": "That didn’t work",
+    "didNotWorkHelp": "Check your connection and try again.",
+    "nowFriends": "You and {name} can see each other’s reps",
+    "@nowFriends": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "requestSentTo": "Request sent to {name}",
+    "@requestSentTo": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "friendMore": "Remove or report",
+    "friendRun": "{days, plural, =0{Not on a run right now} =1{1 day in a row} other{{days} days in a row}}",
+    "@friendRun": {
+        "placeholders": {
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "friendRunBest": "{run}, best day {best}",
+    "@friendRunBest": {
+        "placeholders": {
+            "run": {
+                "type": "String"
+            },
+            "best": {
+                "type": "String"
+            }
+        }
+    },
+    "friendAllTime": "{total} reps all time",
+    "@friendAllTime": {
+        "placeholders": {
+            "total": {
+                "type": "String"
+            }
+        }
+    },
+    "duelBehind": "{name} leads the week, {theirs, plural, =1{1 day} other{{theirs} days}} to {mine}",
+    "@duelBehind": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "theirs": {
+                "type": "int"
+            },
+            "mine": {
+                "type": "int"
+            }
+        }
+    },
+    "duelAhead": "You lead the week, {mine, plural, =1{1 day} other{{mine} days}} to {theirs}",
+    "@duelAhead": {
+        "placeholders": {
+            "mine": {
+                "type": "int"
+            },
+            "theirs": {
+                "type": "int"
+            }
+        }
+    },
+    "duelLevel": "Level this week, {days, plural, =1{1 day} other{{days} days}} each",
+    "@duelLevel": {
+        "placeholders": {
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "duelNobody": "Neither of you has started the week",
+    "duelSwingAhead": "{reps, plural, =1{1 more rep} other{{reps} more reps}} today would put you ahead",
+    "@duelSwingAhead": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "duelSwingLevel": "{reps, plural, =1{1 more rep} other{{reps} more reps}} today would draw you level",
+    "@duelSwingLevel": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "duelTodayYours": "Today is yours so far",
+    "duelDaySpoken": "{day}: {name} {theirs}, you {mine}",
+    "@duelDaySpoken": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            },
+            "name": {
+                "type": "String"
+            },
+            "theirs": {
+                "type": "int"
+            },
+            "mine": {
+                "type": "int"
+            }
+        }
+    },
+    "friendSessions": "{name}’s sessions",
+    "@friendSessions": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "friendNoSessions": "No sessions yet",
+    "friendNotLoaded": "{name}’s days didn’t load",
+    "@friendNotLoaded": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "friendSetsCamera": "{sets}, camera",
+    "@friendSetsCamera": {
+        "placeholders": {
+            "sets": {
+                "type": "String"
+            }
+        }
+    },
+    "friendSetsHand": "{sets}, by hand",
+    "@friendSetsHand": {
+        "placeholders": {
+            "sets": {
+                "type": "String"
+            }
+        }
+    },
+    "friendSetsMixed": "{sets}, camera and by hand",
+    "@friendSetsMixed": {
+        "placeholders": {
+            "sets": {
+                "type": "String"
+            }
+        }
+    },
+    "friendOneSet": "{reps} in one set",
+    "@friendOneSet": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "listAnd": "{first} and {last}",
+    "@listAnd": {
+        "placeholders": {
+            "first": {
+                "type": "String"
+            },
+            "last": {
+                "type": "String"
+            }
+        }
+    },
+    "andMore": "{listed} and {count} more",
+    "@andMore": {
+        "placeholders": {
+            "listed": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "showEarlier": "Show earlier",
+    "dayAtTime": "{day}, {time}",
+    "@dayAtTime": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "friendSetCamera": "{time}, camera",
+    "@friendSetCamera": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "friendSetHand": "{time}, by hand",
+    "@friendSetHand": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "friendSetMixed": "{time}, camera and {reps} by hand",
+    "@friendSetMixed": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "friendDayPrivate": "Friends only see the count. How long a set took, how hard it was and how deep each rep went stay with whoever did it.",
+    "yesterday": "Yesterday",
+    "friendRemoveDetail": "You both drop off each other’s board",
+    "friendReportDetail": "They can’t find or add you again",
+    "welcomeFirst": "Put your phone down.",
+    "welcomeSecond": "It counts your push-ups.",
+    "continueWithApple": "Continue with Apple",
+    "continueWithGoogle": "Continue with Google",
+    "welcomePrivacy": "Friends see your username and photo, not your email.",
+    "privacyPolicy": "Privacy policy",
+    "termsOfUse": "Terms",
+    "googleNotReady": "Google sign-in isn’t set up on iPhone yet. Continue with Apple instead.",
+    "linkFailed": "Couldn’t open that page",
+    "linkFailedHelp": "Visit pushlog.iamngoni.dev in your browser.",
+    "signOut": "Sign out",
+    "usernameTitle": "Pick a username",
+    "usernameHelp": "Friends find you by it, and it’s your name on their board.",
+    "usernameRule": "3 to 20 letters, numbers or _",
+    "usernameTooShort": "At least 3 characters",
+    "usernameUse": "Use @{username}",
+    "@usernameUse": {
+        "placeholders": {
+            "username": {
+                "type": "String"
+            }
+        }
+    },
+    "usernameUseEmpty": "Use this username",
+    "blockedTitle": "Almost there",
+    "blockedHelp": "You’re signed in, but Pushlog couldn’t finish setting up your account.",
+    "setupStep": "{step} of {total}",
+    "@setupStep": {
+        "placeholders": {
+            "step": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "leaveSetupTitle": "Sign out?",
+    "leaveSetupHelp": "Nothing is lost. Sign in again and carry on from here.",
+    "bestTitle": "How many push-ups can you do in a row?",
+    "bestHelp": "Chest down, arms straight. A guess is fine.",
+    "bestStartsWith": "You’d start with",
+    "bestSlider": "Push-ups in a row",
+    "bestTest": "Test it now",
+    "bestTestHelp": "The camera counts until you stop",
+    "bestKnees": "I can’t do one yet",
+    "bestKneesHelp": "Start on your knees and build up",
+    "bestIsMine": "{reps} is my best",
+    "@bestIsMine": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "stopIfItHurts": "Stop if anything hurts.",
+    "daysTitle": "Which days suit you?",
+    "daysHelp": "Pick two to five. Rest days never count against you, and you can change them later.",
+    "dayRest": "Rest",
+    "daysAWeek": "{days, plural, =1{1 day a week} other{{days} days a week}}",
+    "@daysAWeek": {
+        "placeholders": {
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "daysTooFew": "Pick at least two days",
+    "daysTooMany": "Five is the most. Rest is part of it.",
+    "repsInWeekOne": "{reps} reps in week 1",
+    "@repsInWeekOne": {
+        "placeholders": {
+            "reps": {
+                "type": "String"
+            }
+        }
+    },
+    "dayTrainingSpoken": "{day}, {reps} reps",
+    "@dayTrainingSpoken": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "dayRestSpoken": "{day}, rest",
+    "@dayRestSpoken": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            }
+        }
+    },
+    "remindMeAt": "Remind me at",
+    "remindTrainingDays": "Training days only",
+    "changeTime": "Change the time",
+    "timeTitle": "What time?",
+    "showMyPlan": "Show my plan",
+    "planFromTo": "From {from} to {to} in {weeks} weeks",
+    "@planFromTo": {
+        "placeholders": {
+            "from": {
+                "type": "int"
+            },
+            "to": {
+                "type": "int"
+            },
+            "weeks": {
+                "type": "int"
+            }
+        }
+    },
+    "planHold": "Holding {reps} for {weeks} weeks",
+    "@planHold": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            },
+            "weeks": {
+                "type": "int"
+            }
+        }
+    },
+    "planClimbsByOne": "Each week adds one rep to every set.",
+    "planClimbs": "The sets grow a little at a time.",
+    "planLevel": "The same sets every week, to keep what you have.",
+    "planOnKnees": "On your knees to begin with. Move to full push-ups once these feel easy.",
+    "planTestNote": "Test your best again. The plan moves with it.",
+    "planGoal": "Goal",
+    "planTarget": "Target",
+    "planLength": "Length",
+    "planTargetBy": "{reps} in a row by {day}",
+    "@planTargetBy": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            },
+            "day": {
+                "type": "String"
+            }
+        }
+    },
+    "planWeeks": "{weeks} weeks",
+    "@planWeeks": {
+        "placeholders": {
+            "weeks": {
+                "type": "int"
+            }
+        }
+    },
+    "planStartToday": "Start today with {sets}",
+    "@planStartToday": {
+        "placeholders": {
+            "sets": {
+                "type": "String"
+            }
+        }
+    },
+    "planStartOn": "Start {day} with {sets}",
+    "@planStartOn": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            },
+            "sets": {
+                "type": "String"
+            }
+        }
+    },
+    "planNoPromise": "{reps} is a target, not a promise.",
+    "@planNoPromise": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "planTimes": "{sets} × {reps}",
+    "@planTimes": {
+        "placeholders": {
+            "sets": {
+                "type": "int"
+            },
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "planWeekSpoken": "Week {week}, {sets}",
+    "@planWeekSpoken": {
+        "placeholders": {
+            "week": {
+                "type": "int"
+            },
+            "sets": {
+                "type": "String"
+            }
+        }
+    },
+    "planWeekTest": "Test your best this week",
+    "goalHabit": "A steady habit",
+    "goalHabitHelp": "Easy sets you can turn up for every time",
+    "goalMax": "A bigger max",
+    "goalMaxHelp": "More push-ups in one go",
+    "goalEndurance": "More reps overall",
+    "goalEnduranceHelp": "Longer sets, closer to your limit",
+    "goalMaintain": "Keep what I have",
+    "goalMaintainHelp": "The same sets every week",
+    "goalCustom": "My own target",
+    "goalCustomHelp": "Aim for a number you choose",
+    "targetTitle": "How many do you want to do in a row?",
+    "targetHelp": "You can do {best} now.",
+    "@targetHelp": {
+        "placeholders": {
+            "best": {
+                "type": "int"
+            }
+        }
+    },
+    "targetSave": "Aim for {reps}",
+    "@targetSave": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "lengthTitle": "How long?",
+    "lengthHelp": "Longer is gentler",
+    "planTitle": "Your plan",
+    "planThisWeek": "Week {week}: {sets}",
+    "@planThisWeek": {
+        "placeholders": {
+            "week": {
+                "type": "int"
+            },
+            "sets": {
+                "type": "String"
+            }
+        }
+    },
+    "planSoFar": "You started at {best} in a row and should be near {now} by now.",
+    "@planSoFar": {
+        "placeholders": {
+            "best": {
+                "type": "int"
+            },
+            "now": {
+                "type": "int"
+            }
+        }
+    },
+    "planSinceTest": "You last tested at {best} in a row and should be near {now} by now.",
+    "@planSinceTest": {
+        "placeholders": {
+            "best": {
+                "type": "int"
+            },
+            "now": {
+                "type": "int"
+            }
+        }
+    },
+    "planJustStarted": "You start from {best} in a row.",
+    "@planJustStarted": {
+        "placeholders": {
+            "best": {
+                "type": "int"
+            }
+        }
+    },
+    "planShareHalf": "Each set is half of that.",
+    "planShareOver": "Each set is just over half of that.",
+    "planShareUnder": "Each set is just under half of that.",
+    "planShareEasy": "Each set is well under that, so it stays easy to start.",
+    "planNext": "Next",
+    "planNextValue": "{day}, {sets}",
+    "@planNextValue": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            },
+            "sets": {
+                "type": "String"
+            }
+        }
+    },
+    "planNoNext": "That was the last one",
+    "planDays": "Days",
+    "planNew": "Start a new plan",
+    "planTestNow": "Test your best",
+    "planTestNowHelp": "Do as many as you can. The plan moves with it.",
+    "daysSave": "Save these days",
+    "bestKneesTitle": "How many can you do on your knees?",
+    "bestKneesHint": "Knees down, back straight. A guess is fine.",
+    "bestFull": "I can do full push-ups",
+    "bestFullHelp": "Go back to counting those",
+    "timeSave": "Remind me at {time}",
+    "@timeSave": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "planReplaces": "This replaces your current plan. Your reps and history stay.",
+    "planKeyDone": "Session done",
+    "planKeyTest": "Test your best again",
+    "planFullPushUps": "Move to full push-ups",
+    "planFullPushUpsHelp": "Make a new plan from what you can do with your legs straight",
+    "planNewHelp": "From what you can do today",
+    "planWeekDone": "{done} of {planned, plural, =1{1 session} other{{planned} sessions}} done",
+    "@planWeekDone": {
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "planned": {
+                "type": "int"
+            }
+        }
+    },
+    "planEnds": "Ends {day}",
+    "@planEnds": {
+        "placeholders": {
+            "day": {
+                "type": "String"
+            }
+        }
+    },
+    "daysSheetHelp": "Two to five. Changes start this week.",
+    "edit": "Edit",
+    "youReps": "{reps, plural, =0{reps so far. The first one goes here.} =1{rep, and it’s here} other{reps, and every one is here}}",
+    "@youReps": {
+        "placeholders": {
+            "reps": {
+                "type": "int"
+            }
+        }
+    },
+    "youRepsLatest": "reps. The last {shown} are here.",
+    "@youRepsLatest": {
+        "placeholders": {
+            "shown": {
+                "type": "String"
+            }
+        }
+    },
+    "youRepsSpoken": "{reps} reps all time",
+    "@youRepsSpoken": {
+        "placeholders": {
+            "reps": {
+                "type": "String"
+            }
+        }
+    },
+    "groupTraining": "Training",
+    "planOver": "Finished",
+    "remindMe": "Remind me",
+    "alertRun": "Before a run of days ends",
+    "alertRunHelp": "At {time}, if you haven’t trained that day",
+    "@alertRunHelp": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "alertAway": "After a few days away",
+    "alertAwayHelp": "After 3, 7 and 14 days, then no more",
+    "alertLead": "When the lead changes",
+    "alertLeadHelp": "You both get an alert",
+    "shareWeight": "Share my weight change",
+    "shareWeightHelp": "Never the number itself",
+    "shareWeightAll": "With the number itself. Change that under Weight.",
+    "groupDevices": "Body and devices",
+    "weight": "Weight",
+    "weightNotLogged": "Not logged",
+    "healthApple": "Saves each set as a workout. Heart rate comes from your watch.",
+    "healthAndroid": "Saves each set, with heart rate and calories",
+    "healthDenied": "Not allowed yet. Let Pushlog write workouts in {app}.",
+    "@healthDenied": {
+        "placeholders": {
+            "app": {
+                "type": "String"
+            }
+        }
+    },
+    "healthRefused": "Pushlog can’t write to {app} yet",
+    "@healthRefused": {
+        "placeholders": {
+            "app": {
+                "type": "String"
+            }
+        }
+    },
+    "healthRefusedHelp": "Allow workouts for Pushlog in {app}, then switch this on again.",
+    "@healthRefusedHelp": {
+        "placeholders": {
+            "app": {
+                "type": "String"
+            }
+        }
+    },
+    "healthMissing": "Not available on this device",
+    "watchApple": "Apple Watch",
+    "watchWear": "Wear OS watch",
+    "watchReady": "Joins in whenever you count",
+    "watchNone": "None paired with this phone",
+    "watchInstallApple": "Install Pushlog from the Watch app on this phone",
+    "watchInstallWear": "Install Pushlog on your watch from Google Play",
+    "appearance": "Light or dark",
+    "appearancePhone": "Same as phone",
+    "appearanceLight": "Light",
+    "appearanceDark": "Dark",
+    "groupData": "Your data",
+    "backedUp": "Backed up",
+    "backedUpNever": "Not backed up yet",
+    "backupFailed": "Not backed up",
+    "backupFailedHelp": "Your reps are safe on this phone. Check your connection.",
+    "backupTooLongHelp": "Your history is too long to back up. All of it is on this phone, and you can export a copy.",
+    "backUpNow": "Back up now",
+    "backingUp": "Backing up",
+    "justNow": "Just now",
+    "minutesAgo": "{n, plural, =1{1 minute ago} other{{n} minutes ago}}",
+    "@minutesAgo": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "exportCopy": "Export a copy",
+    "exportHelp": "Every set, weigh-in and setting in one file",
+    "exportFailed": "Couldn’t make the file",
+    "exportFailedHelp": "Your reps are safe. Try again in a moment.",
+    "clearAll": "Clear history and start over",
+    "clearTitle": "Clear everything?",
+    "clearHelp": "Your reps, weigh-ins, plan and settings go from this phone and from your backup. Your account and friends stay. This can’t be undone.",
+    "clearAction": "Clear everything",
+    "groupAccount": "Account",
+    "email": "Email",
+    "emailPrivate": "Private",
+    "emailHidden": "Hidden by Apple",
+    "legal": "Privacy and terms",
+    "legalDelete": "How to delete your account",
+    "legalLicences": "Open source licences",
+    "licencesHelp": "Pushlog is built with these. Tap one to read its licence.",
+    "licencesCount": "{n, plural, =1{1 licence} other{{n} licences}}",
+    "@licencesCount": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "signOutTitle": "Sign out?",
+    "signOutHelp": "Your reps stay backed up. Sign in again to get back to them.",
+    "deleteAccount": "Delete my account",
+    "deleting": "Deleting",
+    "deleteTitle": "Delete your account?",
+    "deleteHelp": "Your username, friends, reps, weigh-ins and backup are deleted for good. You may be asked to sign in once more, to show it’s you.",
+    "deleteFailed": "Couldn’t finish deleting",
+    "deleteFailedHelp": "Check your connection and try again.",
+    "deletedTitle": "This account was deleted",
+    "deletedHelp": "Your username, friends, reps and weigh-ins are gone from Pushlog.",
+    "deletedLeft": "This phone still has your sign-in and a copy of your training. Finish deleting to remove both, or sign out to remove only the copy. You may be asked to sign in once more.",
+    "finishDeleting": "Finish deleting",
+    "startedAgain": "Nothing was deleted",
+    "startedAgainHelp": "You’ve started again with this sign-in since. This is that account.",
+    "appVersion": "Pushlog {version} ({build})",
+    "@appVersion": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "build": {
+                "type": "String"
+            }
+        }
+    },
+    "alertsBlocked": "Notifications are off for Pushlog",
+    "alertsBlockedHelp": "Allow them in your phone’s settings, then switch this on.",
+    "changeUsername": "Change your username",
+    "changeUsernameHelp": "Friends see the new one. Your old one is free for someone else to take.",
+    "signingOut": "Signing out"
 }

@@ -1,7 +1,6 @@
 <resources>
     <style name="PushlogWearTheme" parent="android:style/Theme.DeviceDefault">
-        <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#0A0908</item>
-        <item name="android:colorAccent">#D7FF1F</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorAccent">#C8F135</item>
     </style>
 </resources>

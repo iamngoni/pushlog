@@ -1,41 +1,60 @@
-# Pushlog store screenshots
+# Pushlog store pictures
 
-These assets are built from real Pushlog Flutter views rendered with fictional
-demo data. The app surface is captured as a whole and stays unchanged inside
-the marketing canvas.
+Every picture is a real page of the app, filled with a made-up person's
+training, under a few words. Nothing is drawn over a page or moved around on
+it, so what a picture shows is what the app does.
 
-## Sets
+## Where they are
 
-- `ios/screenshots/raw`: physical iPhone 17 Pro captures at 1206×2622. The
-  inconsistent real-device status bars are cropped as a whole in the designed
-  outputs.
-- `ios/screenshots/mockups/store-safe-exact`: App Store upload candidates at
-  1320×2868.
-- `android/screenshots/raw`: clean Pixel 9 Pro XL emulator captures at
-  1344×2992 with Android's fixed 9:41 demo status bar.
-- `android/screenshots/mockups/store-safe-exact`: Google Play upload candidates
-  at 1080×1920.
+| Folder | Used for | Size |
+|---|---|---|
+| `ios/screenshots/iphone` | App Store, 6.9-inch iPhone | 1320×2868 |
+| `ios/screenshots/ipad` | App Store, 13-inch iPad | 2064×2752 |
+| `ios/screenshots/watch` | App Store, Apple Watch Series 7 and later | 396×484 |
+| `android/screenshots/phone` | Google Play, phone | 1080×1920 |
+| `android/graphics/feature-graphic-1024x500.png` | Google Play, top of the listing | 1024×500 |
+| `android/graphics/icon-512.png` | Google Play, icon | 512×512 |
 
-The iOS set includes the iPhone camera-counted session screen. The Android set
-uses training-plan onboarding in that slot because camera counting remains an
-iPhone-only capability. Wear OS requires a separate real 1:1 watch screenshot;
-do not repurpose, frame, or generate one from the phone captures.
+They are numbered in the order the listings show them. The first three are all
+most people see.
 
-## Google Play graphics
-
-- `android/graphics/icon-512.png`: exact 512×512 store icon derived from the
-  shipped Pushlog master icon.
-- `android/graphics/feature-graphic-1024x500.png`: 1024×500 signal-lime and
-  black feature graphic used by the en-GB listing.
-
-The local iOS 27 simulator cannot currently build Pushlog because Google ML
-Kit's transitive pods do not provide the required arm64 simulator slice. These
-captures therefore used the separate development bundle on a physical iPhone;
-the normal development target setting was restored afterwards. Android was
-captured on the dedicated `Pushlog_Store_Pixel_9` AVD.
-
-Regenerate the designed outputs after raw captures change:
+## Drawing them again
 
 ```sh
-./tool/store_screenshots/build_mockups.sh
+flutter test tool/store
 ```
+
+This writes the iPhone, iPad and Android pictures and the feature graphic in
+place. The words are in `tool/store/pictures.dart`, and the person in them is
+in `test/support/demo.dart`. `--dart-define=ONLY=1-today,3-review` draws some
+of them, and `--dart-define=OUT=/tmp/store` puts them somewhere else.
+
+The people in the pictures were generated and are nobody.
+
+Look at every picture before uploading it. A test cannot tell a good one from
+a poor one.
+
+## The watch
+
+Watch pictures are taken from the watch app in the simulator, as it gives
+them, with nothing added. A debug build shows any page on its own when it is
+told which:
+
+```sh
+xcodebuild -project ios/Runner.xcodeproj -target PushlogWatch \
+  -configuration Debug-production -sdk watchsimulator build
+SIMCTL_CHILD_PUSHLOG_DEMO=today \
+  xcrun simctl launch booted za.co.codecraftsolutions.pushlog.watch
+xcrun simctl io booted screenshot 1-today.png
+magick 1-today.png -alpha off 1-today.png
+```
+
+The last line matters. App Store Connect turns away a picture with a
+see-through channel, even one that hides nothing.
+
+The pages are the cases of `showDemo` in
+`ios/PushlogWatch/WatchSessionManager.swift`. Use a 45 mm watch, which gives
+the size App Store Connect asks for.
+
+Wear OS has no pictures yet. It needs square ones of its own before the watch
+app can be offered there. Never make one out of a phone or an Apple Watch.

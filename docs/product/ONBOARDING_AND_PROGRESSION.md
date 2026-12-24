@@ -2,9 +2,9 @@
 
 ## Product Decision
 
-Pushlog serves beginners and experienced users through one adaptive onboarding flow. Guidance changes with experience level, but the underlying training record, plan model, and daily loop stay shared.
+Pushlog serves beginners and experienced users through the same three steps: a best set, some days, and a look at the plan they make. Nothing is asked that the app can work out or that can wait.
 
-The default plan horizon is 12 weeks. Users can choose a shorter or longer horizon, edit the generated plan, and change coaching or consistency preferences later.
+The default plan is 12 weeks. It can be 8 or 16, and its target, days, and length can all be changed from the plan page later.
 
 ## Reference Patterns
 
@@ -53,135 +53,69 @@ Sources:
 
 The sources do not provide a universal push-up progression formula or guarantee that a chosen repetition target will be reached in 12 weeks. Pushlog must present the user's target as an aspiration, expose how each training target is calculated, and adapt from actual performance.
 
-## Onboarding Flow
+## Setting Up a Plan
 
-### 1. Intent
+### 1. Your best set
 
-Question: What do you want Pushlog to help with?
+"How many can you do in a row?" A slider, or the camera counts a set there and then. The number on the button is the answer, so nobody has to guess what "Continue" will save.
 
-Choices:
+Someone who cannot do one yet switches to push-ups from the knees, and the whole plan is then counted that way until they are ready to leave them behind. The page says to stop if it hurts.
 
-- Build a consistent habit.
-- Increase my unbroken push-up maximum.
-- Improve push-up endurance.
-- Maintain my current ability.
-- Set my own target.
+### 2. Your days
 
-### 2. Experience
+Two to five days of the week. Monday, Wednesday, and Friday are chosen already. The rest days are shown as part of the plan.
 
-Question: Which description fits you today?
+### 3. Your plan
 
-Choices:
+Every week of the plan, drawn as the reps in one session, so the climb can be seen before it is agreed to. The goal, the target, and the length can be changed here, and the drawing follows. A reminder is set for 7:00 on training days, and can be moved or switched off.
 
-- New: I am starting or returning after a long break.
-- Regular: I currently train one to three times per week.
-- Experienced: I train consistently and want direct plan control.
+The button says what happens next: start today, or on the first training day. The note under it says that the target is something to aim for and not a promise.
 
-This changes guidance density and defaults. It never locks advanced controls.
+### What is no longer asked
 
-### 3. Baseline
+Experience level, coaching style, and how a streak counts were each a page of their own, and changed little that anyone would notice. The values are still stored with a plan, because older plans have them. Someone whose best is under six starts with two sets, and everyone else with three.
 
-Question: How many clean push-ups can you complete before form breaks?
+## Progression Model
 
-Options:
+The model is simple on purpose, and stored with a version so that a later one does not rewrite a plan somebody is in the middle of.
 
-- Enter a recent number.
-- Run a guided baseline test.
-- Start conservatively without a test.
+1. A set asks for about half of a best: enough to do several of, and never all of it.
+2. The best that the plan works from climbs in a straight line from the starting best to the target.
+3. The suggested target adds at most two reps to the best each week.
+4. Every fourth week asks for a new test. The weeks after it climb from the result, and the weeks before it stay as they were.
+5. Changing the target, goal, or length changes this week and the ones after it. Changing the days never changes the numbers.
+6. Weeks that are over keep the days and reps they had, so History cannot be altered by a later choice.
 
-The baseline test must include a stop-on-pain warning, a manual count option, and camera tracking only when supported.
-
-### 4. Outcome
-
-Question: Where would you like to be at the end of the plan?
-
-Capture a target unbroken repetition count and plan duration. Default to 12 weeks. Make it clear that this is a target, not a prediction.
-
-### 5. Schedule
-
-Question: When can you train consistently?
-
-Capture two to five sessions per week and preferred weekdays. Recommend at least two sessions, include planned rest days, and allow changes at any time.
-
-### 6. Consistency
-
-Question: What should count as staying on track?
-
-Choices:
-
-- Weekly plan: complete the planned sessions during the week.
-- Daily practice: maintain a daily check-in with recovery days counted honestly.
-- No streak: show progress without a streak counter.
-
-### 7. Coaching
-
-Question: How should Pushlog coach you?
-
-Choices:
-
-- Calm: concise, low-pressure prompts.
-- Energetic: stronger encouragement and more visible celebration.
-- Minimal: numbers and status only.
-
-### 8. Reminder
-
-Offer reminders only after schedule selection. Pre-fill the selected training days and let the user choose a time or skip.
-
-### 9. Plan Preview
-
-Show:
-
-- The 12-week target as an aspiration.
-- This week's scheduled days.
-- Today's planned sets and repetitions.
-- The next reassessment date.
-- A plain-language explanation of the starting workload.
-- Edit and confirm actions.
-
-## Initial Progression Model
-
-The first internal-testing version should use a deliberately simple and transparent model:
-
-1. Convert the baseline maximum into a conservative working-set target below the maximum.
-2. Use two sets for new users and two or three sets for regular and experienced users.
-3. Schedule at least two sessions per week, with user-selected rest days.
-4. Move the working target gradually toward the target-derived workload across the selected plan duration.
-5. Round changes to whole repetitions and avoid increasing every session solely to preserve a visual streak.
-6. Reassess every four weeks or when the user requests it.
-7. Ask whether a completed session felt easy, right, hard, or painful.
-8. Repeat or reduce the next target after hard sessions. Stop progression and show a safety message after pain.
-
-All calculations must be covered by deterministic unit tests. The generated plan must store its inputs and version so future algorithm changes do not silently rewrite an active plan.
+The rules are held by property tests in `test/training/models`.
 
 ## Daily Loop
 
-The Today screen should answer four questions in order:
+Today answers four questions in order:
 
-1. Is today a training day or a planned recovery day?
-2. What is the target?
-3. How much is complete?
-4. What is the next action?
+1. Is today a training day or a rest day?
+2. How many, and how many are left?
+3. Which set is next?
+4. What do I press?
 
-The primary action opens the planned session. Manual `+1`, `+10`, and `+25` logging remains available as a compact secondary control.
+The main button counts the next set. Reps done without the phone are added by sliding along the set itself. On the watch, `+1` and `+10` do the same.
 
-## Completion Loop
+When the last rep is in, the page turns lime and says so. Extra reps are welcome and are drawn as extra.
 
-After a planned session:
+## After a Set
 
-1. Confirm completed repetitions and duration.
-2. Show today's target completion and this week's completed sessions.
-3. Ask how the workload felt: easy, right, hard, or painful.
-4. Explain any resulting adjustment in one sentence.
-5. Return to Today with a brief state transition.
+1. Every rep is shown, with how deep it went and how long it took. A miscount can be put right.
+2. "How hard was it?" takes a number from 1 to 10, on the phone or the watch. It can be left alone.
+3. The page says what the set does to today, and to the gap with the friend ahead.
+4. Save keeps it. Discard asks first.
 
-Sharing and friend encouragement are optional secondary actions. Completion must never be blocked by social actions.
+Nothing social stands in the way of saving a set.
 
 ## Internal Testing Gate
 
-- Onboarding can be completed, resumed, edited, and reset.
+- A plan can be set up, changed, tested, and started again.
 - Existing users receive a safe migration path and are not forced to lose workout data.
 - Plan calculations and serialization have unit tests.
-- Today, live session, manual logging, history, reminders, export, reset, and authentication remain functional.
+- Today, counting a set, adding reps by hand, History, reminders, export, clearing history, and signing in all work.
 - Android internal app bundle and iOS archive build successfully from clean source.
 - Store listings explain camera, HealthKit, watch, account, and data-deletion behavior accurately.
-- Real-device checks cover Android manual sessions and iOS camera, HealthKit, Apple sign-in, Google sign-in, and watch fallback.
+- Real-device checks cover counting with the camera on both platforms, HealthKit and Health Connect, Apple and Google sign-in, and a set without the watch.

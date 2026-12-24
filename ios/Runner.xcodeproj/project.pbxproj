@@ -27,16 +27,43 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		97C147101CF9000F007C117D /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97C147111CF9000F007C117D /* SceneDelegate.swift */; };
-		AA9F4CEBB59711BA4969C5BA /* WatchColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BB70A827ED3B59800AD8D02 /* WatchColors.swift */; };
 		B44426BBB73685433EFD6A54 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D2428A14501AD7D5B617960D /* Pods_RunnerTests.framework */; };
 		B55CDB5E2EEC71AE009268AC /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = B55CDB5D2EEC71AE009268AC /* AppIcon.icon */; };
 		B55CDB602EEC8CB4009268AC /* AppIcon-dev.icon in Resources */ = {isa = PBXBuildFile; fileRef = B55CDB5F2EEC8CB4009268AC /* AppIcon-dev.icon */; };
 		B55CDB642EEC9274009268AC /* AppIcon-stg.icon in Resources */ = {isa = PBXBuildFile; fileRef = B55CDB632EEC9274009268AC /* AppIcon-stg.icon */; };
 		C0DE10000000000000000003 /* PushlogWatchSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000004 /* PushlogWatchSessionManager.swift */; };
+		C0DE1000000000000000F003 /* PushlogPhoneChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE1000000000000000F004 /* PushlogPhoneChannel.swift */; };
 		C0DE30000000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0DE30000000000000000003 /* PrivacyInfo.xcprivacy */; };
 		C0DE30000000000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0DE30000000000000000004 /* PrivacyInfo.xcprivacy */; };
 		D46F98A00F8391659BFADF87 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1785AFC579496162261AAB17 /* Pods_Runner.framework */; };
 		EFE4026634DF27EB4A839F8B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FB5DCFF9C32F0F44D70FD722 /* Assets.xcassets */; };
+		C0DE60000000000000000002 /* PushlogWatchToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000001 /* PushlogWatchToday.swift */; };
+		C0DE60000000000000000003 /* PushlogWatchToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000001 /* PushlogWatchToday.swift */; };
+		C0DE60000000000000000005 /* PushlogWatchLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000004 /* PushlogWatchLog.swift */; };
+		C0DE60000000000000000006 /* PushlogWatchLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000004 /* PushlogWatchLog.swift */; };
+		C0DE60000000000000000008 /* PushlogWatchEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000007 /* PushlogWatchEntry.swift */; };
+		C0DE60000000000000000009 /* PushlogWatchEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000007 /* PushlogWatchEntry.swift */; };
+		C0DE60000000000000000011 /* PushlogWatchDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000010 /* PushlogWatchDay.swift */; };
+		C0DE60000000000000000012 /* PushlogWatchDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000010 /* PushlogWatchDay.swift */; };
+		C0DE60000000000000000014 /* PushlogWatchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000013 /* PushlogWatchStore.swift */; };
+		C0DE60000000000000000016 /* WatchWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000015 /* WatchWords.swift */; };
+		C0DE60000000000000000018 /* WatchTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000017 /* WatchTheme.swift */; };
+		C0DE60000000000000000020 /* WatchSetUpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000019 /* WatchSetUpView.swift */; };
+		C0DE60000000000000000022 /* WatchSets.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000021 /* WatchSets.swift */; };
+		C0DE60000000000000000024 /* WatchRepMarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000023 /* WatchRepMarks.swift */; };
+		C0DE60000000000000000026 /* WatchPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000025 /* WatchPage.swift */; };
+		C0DE60000000000000000028 /* WatchNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000027 /* WatchNumber.swift */; };
+		C0DE60000000000000000030 /* WatchNextSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000029 /* WatchNextSession.swift */; };
+		C0DE60000000000000000032 /* WatchEffortView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000031 /* WatchEffortView.swift */; };
+		C0DE60000000000000000034 /* WatchEffortBars.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000033 /* WatchEffortBars.swift */; };
+		C0DE60000000000000000036 /* WatchDayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000035 /* WatchDayView.swift */; };
+		C0DE60000000000000000038 /* WatchButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000037 /* WatchButton.swift */; };
+		C0DE60000000000000000040 /* BarlowCondensed-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000039 /* BarlowCondensed-SemiBold.ttf */; };
+		C0DE60000000000000000042 /* Barlow-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000041 /* Barlow-SemiBold.ttf */; };
+		C0DE60000000000000000044 /* WatchScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000043 /* WatchScale.swift */; };
+		C0DE60000000000000000046 /* PushlogWatchLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000045 /* PushlogWatchLogTests.swift */; };
+		C0DE60000000000000000048 /* PushlogWatchStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000047 /* PushlogWatchStoreTests.swift */; };
+		C0DE60000000000000000050 /* SeededGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE60000000000000000049 /* SeededGenerator.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -85,7 +112,6 @@
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		1785AFC579496162261AAB17 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		1BB70A827ED3B59800AD8D02 /* WatchColors.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchColors.swift; sourceTree = "<group>"; };
 		2426982EB652B8EAA8B5F91F /* PushlogWatch.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = PushlogWatch.entitlements; sourceTree = "<group>"; };
 		27C6CBA23FF4DDE82FC7C4AE /* WatchTodayView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchTodayView.swift; sourceTree = "<group>"; };
 		30389419D9F7BBA5C9E3FEDB /* Pods-Runner.debug-development.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug-development.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug-development.xcconfig"; sourceTree = "<group>"; };
@@ -127,6 +153,7 @@
 		B5EB78617D27D517C3091178 /* WatchRootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchRootView.swift; sourceTree = "<group>"; };
 		BE7399A41E10C408B956D558 /* Pods-RunnerTests.profile-staging.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile-staging.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile-staging.xcconfig"; sourceTree = "<group>"; };
 		C0DE10000000000000000004 /* PushlogWatchSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushlogWatchSessionManager.swift; sourceTree = "<group>"; };
+		C0DE1000000000000000F004 /* PushlogPhoneChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushlogPhoneChannel.swift; sourceTree = "<group>"; };
 		C0DE20000000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C0DE30000000000000000003 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C0DE30000000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -138,6 +165,29 @@
 		D9ADD24D50774DBC75F78C84 /* Pods-Runner.debug-staging.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug-staging.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug-staging.xcconfig"; sourceTree = "<group>"; };
 		EE40F2CAE9E854B83AE1648A /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		FB5DCFF9C32F0F44D70FD722 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C0DE60000000000000000001 /* PushlogWatchToday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushlogWatchToday.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000004 /* PushlogWatchLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushlogWatchLog.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000007 /* PushlogWatchEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushlogWatchEntry.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000010 /* PushlogWatchDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushlogWatchDay.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000013 /* PushlogWatchStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushlogWatchStore.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000015 /* WatchWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWords.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000017 /* WatchTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchTheme.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000019 /* WatchSetUpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSetUpView.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000021 /* WatchSets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSets.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000023 /* WatchRepMarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRepMarks.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000025 /* WatchPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPage.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000027 /* WatchNumber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNumber.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000029 /* WatchNextSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNextSession.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000031 /* WatchEffortView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchEffortView.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000033 /* WatchEffortBars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchEffortBars.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000035 /* WatchDayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDayView.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000037 /* WatchButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchButton.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000039 /* BarlowCondensed-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "BarlowCondensed-SemiBold.ttf"; path = "../assets/fonts/BarlowCondensed-SemiBold.ttf"; sourceTree = SOURCE_ROOT; };
+		C0DE60000000000000000041 /* Barlow-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Barlow-SemiBold.ttf"; path = "../assets/fonts/Barlow-SemiBold.ttf"; sourceTree = SOURCE_ROOT; };
+		C0DE60000000000000000043 /* WatchScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchScale.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000045 /* PushlogWatchLogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushlogWatchLogTests.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000047 /* PushlogWatchStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushlogWatchStoreTests.swift; sourceTree = "<group>"; };
+		C0DE60000000000000000049 /* SeededGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeededGenerator.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -181,6 +231,9 @@
 			isa = PBXGroup;
 			children = (
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
+				C0DE60000000000000000049 /* SeededGenerator.swift */,
+				C0DE60000000000000000047 /* PushlogWatchStoreTests.swift */,
+				C0DE60000000000000000045 /* PushlogWatchLogTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -257,6 +310,7 @@
 		97C146F01CF9000F007C117D /* Runner */ = {
 			isa = PBXGroup;
 			children = (
+				C0DE60000000000000000013 /* PushlogWatchStore.swift */,
 				B55CDB5C2EEC717A009268AC /* AppIcons */,
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
@@ -266,6 +320,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				C0DE10000000000000000004 /* PushlogWatchSessionManager.swift */,
+				C0DE1000000000000000F004 /* PushlogPhoneChannel.swift */,
 				C0DE30000000000000000003 /* PrivacyInfo.xcprivacy */,
 				97C147111CF9000F007C117D /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
@@ -276,8 +331,22 @@
 		984BFB681DD45C59D05AD6F0 /* PushlogWatch */ = {
 			isa = PBXGroup;
 			children = (
+				C0DE60000000000000000043 /* WatchScale.swift */,
+				C0DE60000000000000000041 /* Barlow-SemiBold.ttf */,
+				C0DE60000000000000000039 /* BarlowCondensed-SemiBold.ttf */,
+				C0DE60000000000000000037 /* WatchButton.swift */,
+				C0DE60000000000000000035 /* WatchDayView.swift */,
+				C0DE60000000000000000033 /* WatchEffortBars.swift */,
+				C0DE60000000000000000031 /* WatchEffortView.swift */,
+				C0DE60000000000000000029 /* WatchNextSession.swift */,
+				C0DE60000000000000000027 /* WatchNumber.swift */,
+				C0DE60000000000000000025 /* WatchPage.swift */,
+				C0DE60000000000000000023 /* WatchRepMarks.swift */,
+				C0DE60000000000000000021 /* WatchSets.swift */,
+				C0DE60000000000000000019 /* WatchSetUpView.swift */,
+				C0DE60000000000000000017 /* WatchTheme.swift */,
+				C0DE60000000000000000015 /* WatchWords.swift */,
 				3260CFF3573CC1C26099D518 /* PushlogWatchApp.swift */,
-				1BB70A827ED3B59800AD8D02 /* WatchColors.swift */,
 				48E08E367FA68F7AF66BBC69 /* WatchLiveView.swift */,
 				B5EB78617D27D517C3091178 /* WatchRootView.swift */,
 				D35AFBDBAC251AB0C1C8A845 /* WatchSessionManager.swift */,
@@ -295,6 +364,10 @@
 		C0DE40000000000000000004 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				C0DE60000000000000000010 /* PushlogWatchDay.swift */,
+				C0DE60000000000000000007 /* PushlogWatchEntry.swift */,
+				C0DE60000000000000000004 /* PushlogWatchLog.swift */,
+				C0DE60000000000000000001 /* PushlogWatchToday.swift */,
 				C0DE50000000000000000003 /* PushlogWatchHoldPolicy.swift */,
 				C0DE40000000000000000003 /* PushlogWatchProtocol.swift */,
 			);
@@ -423,6 +496,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0DE60000000000000000042 /* Barlow-SemiBold.ttf in Resources */,
+				C0DE60000000000000000040 /* BarlowCondensed-SemiBold.ttf in Resources */,
 				EFE4026634DF27EB4A839F8B /* Assets.xcassets in Resources */,
 				C0DE30000000000000000002 /* PrivacyInfo.xcprivacy in Resources */,
 			);
@@ -571,6 +646,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
+				C0DE60000000000000000050 /* SeededGenerator.swift in Sources */,
+				C0DE60000000000000000048 /* PushlogWatchStoreTests.swift in Sources */,
+				C0DE60000000000000000046 /* PushlogWatchLogTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -578,10 +656,16 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0DE60000000000000000014 /* PushlogWatchStore.swift in Sources */,
+				C0DE60000000000000000012 /* PushlogWatchDay.swift in Sources */,
+				C0DE60000000000000000009 /* PushlogWatchEntry.swift in Sources */,
+				C0DE60000000000000000006 /* PushlogWatchLog.swift in Sources */,
+				C0DE60000000000000000003 /* PushlogWatchToday.swift in Sources */,
 				C0DE50000000000000000001 /* PushlogWatchHoldPolicy.swift in Sources */,
 				C0DE40000000000000000001 /* PushlogWatchProtocol.swift in Sources */,
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				C0DE10000000000000000003 /* PushlogWatchSessionManager.swift in Sources */,
+				C0DE1000000000000000F003 /* PushlogPhoneChannel.swift in Sources */,
 				97C147101CF9000F007C117D /* SceneDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
@@ -591,10 +675,26 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0DE60000000000000000044 /* WatchScale.swift in Sources */,
+				C0DE60000000000000000038 /* WatchButton.swift in Sources */,
+				C0DE60000000000000000036 /* WatchDayView.swift in Sources */,
+				C0DE60000000000000000034 /* WatchEffortBars.swift in Sources */,
+				C0DE60000000000000000032 /* WatchEffortView.swift in Sources */,
+				C0DE60000000000000000030 /* WatchNextSession.swift in Sources */,
+				C0DE60000000000000000028 /* WatchNumber.swift in Sources */,
+				C0DE60000000000000000026 /* WatchPage.swift in Sources */,
+				C0DE60000000000000000024 /* WatchRepMarks.swift in Sources */,
+				C0DE60000000000000000022 /* WatchSets.swift in Sources */,
+				C0DE60000000000000000020 /* WatchSetUpView.swift in Sources */,
+				C0DE60000000000000000018 /* WatchTheme.swift in Sources */,
+				C0DE60000000000000000016 /* WatchWords.swift in Sources */,
+				C0DE60000000000000000011 /* PushlogWatchDay.swift in Sources */,
+				C0DE60000000000000000008 /* PushlogWatchEntry.swift in Sources */,
+				C0DE60000000000000000005 /* PushlogWatchLog.swift in Sources */,
+				C0DE60000000000000000002 /* PushlogWatchToday.swift in Sources */,
 				C0DE50000000000000000002 /* PushlogWatchHoldPolicy.swift in Sources */,
 				C0DE40000000000000000002 /* PushlogWatchProtocol.swift in Sources */,
 				0E718FA53D8928FFF8D123D6 /* PushlogWatchApp.swift in Sources */,
-				AA9F4CEBB59711BA4969C5BA /* WatchColors.swift in Sources */,
 				3FAC314771EC48BE38ADBEB2 /* WatchLiveView.swift in Sources */,
 				1BDA9999009C5C31A0EF7A1B /* WatchRootView.swift in Sources */,
 				36AD3E69F244F4EF108A4222 /* WatchSessionManager.swift in Sources */,
@@ -708,6 +808,7 @@
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
@@ -783,6 +884,7 @@
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
@@ -1801,6 +1903,7 @@
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;

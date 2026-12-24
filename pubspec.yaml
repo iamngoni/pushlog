@@ -1,6 +1,6 @@
 name: pushlog
 description: A Very Good Project created by Very Good CLI.
-version: 1.2.0+27
+version: 1.3.0+28
 publish_to: none
 
 environment:
@@ -23,12 +23,14 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_timezone: ^4.1.1
+  freezed_annotation: ^3.1.0
   get_it: ^8.0.3
   google_mlkit_face_detection: ^0.15.1
   google_sign_in: ^7.1.1
   google_sign_in_ios: ^6.2.2
   injectable: ^2.5.0
   intl: ^0.20.2
+  json_annotation: ^4.12.0
   package_info_plus: ^9.0.1
   sentry_flutter: ^9.28.0
   share_plus: ^11.1.0
@@ -40,8 +42,12 @@ dev_dependencies:
   bloc_lint: ^0.4.1
   bloc_test: ^10.0.0
   bloc_tools: ^0.1.0-dev.23
+  build_runner: ^2.15.1
   flutter_test:
     sdk: flutter
+  freezed: ^3.2.5
+  glados: ^1.1.7
+  json_serializable: ^6.15.2
   mocktail: ^1.0.5
   very_good_analysis: ^10.2.0
 
@@ -51,6 +57,35 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
-    # The brand mark only. pushlog_icon_master.png is an 813KB source file
-    # for generating launcher icons, so it is deliberately not bundled.
-    - assets/brand/Pushlog-logo.png
+    # assets/brand is left out on purpose: it holds the source art for the
+    # launcher icons, and the app draws its own mark.
+    # The picture on the welcome page. Generated, so nobody in it is real.
+    - assets/photos/welcome.webp
+    # Both typefaces and the icons are open source. The licence texts ship
+    # with the app and show under "Privacy and terms".
+    - assets/fonts/Barlow-OFL.txt
+    - assets/fonts/Phosphor-LICENSE.txt
+  fonts:
+    - family: Barlow
+      fonts:
+        - asset: assets/fonts/Barlow-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Barlow-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Barlow-Bold.ttf
+          weight: 700
+    - family: BarlowCondensed
+      fonts:
+        - asset: assets/fonts/BarlowCondensed-SemiBold.ttf
+          weight: 600
+    # Phosphor, cut down to the glyphs the app draws. Each weight is its own
+    # family because Flutter looks icons up by family, not by weight.
+    - family: PushlogIcons
+      fonts:
+        - asset: assets/fonts/PushlogIcons.ttf
+    - family: PushlogIconsBold
+      fonts:
+        - asset: assets/fonts/PushlogIconsBold.ttf
+    - family: PushlogIconsFill
+      fonts:
+        - asset: assets/fonts/PushlogIconsFill.ttf

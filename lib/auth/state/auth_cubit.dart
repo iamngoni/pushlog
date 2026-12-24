@@ -4,11 +4,16 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:pushlog/auth/models/account_deletion.dart';
 import 'package:pushlog/auth/models/user_profile.dart';
 import 'package:pushlog/auth/services/auth_service.dart';
 import 'package:pushlog/auth/services/profile_service.dart';
+import 'package:pushlog/core/services/competition_notification_service.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
 import 'package:pushlog/core/services/reminder_service.dart';
+import 'package:pushlog/platform/watch/watch_service.dart';
+import 'package:pushlog/weight/models/repos/abs/weight_repository.dart';
+import 'package:pushlog/workout/models/repos/abs/workout_repository.dart';
 
 part 'auth_state.dart';
 
@@ -17,9 +22,17 @@ class AuthCubit extends Cubit<AuthState> {
     required AuthService authService,
     required ProfileService profileService,
     required ReminderService reminderService,
+    required CompetitionNotificationService alertService,
+    required WatchService watchService,
+    required WorkoutRepository workoutRepository,
+    required WeightRepository weightRepository,
   }) : _authService = authService,
        _profileService = profileService,
        _reminderService = reminderService,
+       _alertService = alertService,
+       _watchService = watchService,
+       _workoutRepository = workoutRepository,
+       _weightRepository = weightRepository,
        super(const AuthLoading()) {
     unawaited(_initialize());
   }
@@ -27,9 +40,21 @@ class AuthCubit extends Cubit<AuthState> {
   final AuthService _authService;
   final ProfileService _profileService;
   final ReminderService _reminderService;
+  final CompetitionNotificationService _alertService;
+  final WatchService _watchService;
+  final WorkoutRepository _workoutRepository;
+  final WeightRepository _weightRepository;
+
+  /// How long signing out waits for the server to stop their alerts. Someone
+  /// handing a phone back with a poor signal should not stand there for it.
+  static const Duration alertPatience = Duration(seconds: 6);
 
   StreamSubscription<User?>? _authSubscription;
-  StreamSubscription<UserProfile?>? _profileSubscription;
+  StreamSubscription<UserProfile>? _profileSubscription;
+
+  /// Counts sign-ins and sign-outs, so a slow answer about the last one does
+  /// not arrive in the middle of the next.
+  int _turn = 0;
 
   Future<void> _initialize() async {
     try {
@@ -60,22 +85,85 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> signOut() async {
     emit(const AuthLoading());
+    // Before the server can no longer tell who is asking. Otherwise this
+    // phone goes on getting the alerts of someone who has left it.
+    final uid = _authService.currentUser?.uid;
+    if (uid != null) {
+      await _alertService
+          .syncForUser(uid: uid, enabled: false)
+          .timeout(alertPatience, onTimeout: () => false);
+    }
     await _authService.signOut();
+    // Firebase has nothing to say when there was nobody to sign out.
+    if (uid == null) emit(const AuthSignedOut());
+    if (uid != null && _profileService.isDeleted(uid)) {
+      // They may come back with the same sign-in, to start again.
+      await _clearThisPhone(uid);
+    } else {
+      await _forgetThemOnThisPhone();
+    }
+  }
+
+  /// Deletes what the server has of them, then their sign-in, and then what
+  /// is on this phone.
+  ///
+  /// When it is cut off after the first of those, they get to finish it: that
+  /// is [AuthDeleted], and this is what it asks for again.
+  Future<AccountDeletion> deleteAccount() async {
+    final user = _authService.currentUser;
+    if (user == null) return AccountDeletion.failed;
+    final uid = user.uid;
+    final isFinishing = _profileService.isDeleted(uid);
+    try {
+      if (isFinishing && !await _authService.isStillThere()) {
+        // Another phone has finished it, and only this one is left to clear.
+        await _authService.signOut();
+      } else {
+        // Anything that can say no goes before anything that cannot be
+        // undone.
+        await _authService.confirmIdentity();
+        if (isFinishing && await _profileService.hasStartedAgain(user)) {
+          await _clearThisPhone(uid);
+          return AccountDeletion.startedAgain;
+        }
+        // Once more when finishing: another phone may have sent it something
+        // since. And before the sign-in, or there is nobody left to ask as.
+        await _profileService.deleteAccountData(uid: uid);
+        await _authService.deleteCurrentUser();
+      }
+    } on Exception catch (error) {
+      final isDeleted = _profileService.isDeleted(uid);
+      if (isDeleted) await _stopAtDeleted();
+      if (AuthService.isBackingOut(error)) return AccountDeletion.backedOut;
+      return isDeleted ? AccountDeletion.unfinished : AccountDeletion.failed;
+    }
+
+    await _alertService.syncForUser(uid: uid, enabled: false);
+    await _clearThisPhone(uid);
+    return AccountDeletion.done;
+  }
+
+  /// Nobody is to be reminded to train on an account that is gone.
+  Future<void> _stopAtDeleted() async {
+    if (isClosed || _authService.currentUser == null) return;
+    emit(const AuthDeleted());
     await _reminderService.cancelAllManaged();
   }
 
-  Future<void> deleteAccount() async {
-    final user = _authService.currentUser;
-    if (user == null) {
-      throw FirebaseAuthException(
-        code: 'no-current-user',
-        message: 'No signed-in account to delete.',
-      );
-    }
+  /// Takes all there is of a deleted account off this phone.
+  Future<void> _clearThisPhone(String uid) async {
+    await _workoutRepository.clearLocal(uid: uid);
+    await _weightRepository.clearLocal(uid: uid);
+    await _forgetThemOnThisPhone();
+    await _profileService.finishDeleting(uid);
+  }
 
-    await _profileService.deleteAccountData(uid: user.uid);
-    await _authService.deleteCurrentUser();
+  /// Only when they chose to leave. Being signed out for any other reason
+  /// must not lose reps still on their way from the watch.
+  Future<void> _forgetThemOnThisPhone() async {
     await _reminderService.cancelAllManaged();
+    await _profileService.forget();
+    await _watchService.forget();
   }
 
   Future<void> retryBootstrap() async {
@@ -101,6 +189,8 @@ class AuthCubit extends Cubit<AuthState> {
       user: user,
       username: username,
     );
+    // They need not have waited for it.
+    if (isClosed || _authService.currentUser?.uid != user.uid) return;
     if (!result.success) {
       emit(
         currentState.copyWith(
@@ -109,6 +199,20 @@ class AuthCubit extends Cubit<AuthState> {
         ),
       );
     }
+  }
+
+  /// Gives someone who is signed in a different username. Answers with what
+  /// stood in the way, or null once the name is theirs.
+  Future<String?> changeUsername(String username) async {
+    final user = _authService.currentUser;
+    if (user == null || state is! AuthAuthenticated) {
+      return 'Session expired. Sign in again.';
+    }
+    final result = await _profileService.claimUsername(
+      user: user,
+      username: username,
+    );
+    return result.success ? null : result.message;
   }
 
   Future<void> _signIn(
@@ -129,6 +233,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> _handleAuthChanged(User? user) async {
+    final turn = ++_turn;
     await _profileSubscription?.cancel();
     _profileSubscription = null;
 
@@ -138,41 +243,57 @@ class AuthCubit extends Cubit<AuthState> {
       return;
     }
 
-    emit(const AuthLoading());
+    if (_profileService.isDeleted(user.uid)) return _stopAtDeleted();
+
+    // Someone who has been here before goes straight in. Their training is
+    // on this phone, and there may be no signal where they do it.
+    final remembered = _profileService.remembered(user.uid);
+    final isKnown = remembered != null && !remembered.needsUsername;
+    if (!isKnown) emit(const AuthLoading());
     try {
-      await _profileService.ensureProfileShell(user);
+      if (!isKnown) await _profileService.ensureProfileShell(user);
+      if (isClosed || turn != _turn) return;
       _profileSubscription = _profileService
           .watchProfile(user.uid)
-          .listen(
-            (profile) {
-              final currentUser = _authService.currentUser;
-              if (currentUser == null) {
-                emit(const AuthSignedOut());
-                return;
-              }
-
-              if (profile == null || profile.needsUsername) {
-                emit(
-                  AuthNeedsUsername(
-                    uid: currentUser.uid,
-                    email: currentUser.email,
-                    displayName:
-                        profile?.displayName ?? currentUser.displayName,
-                    photoUrl: profile?.photoUrl ?? currentUser.photoURL,
-                  ),
-                );
-                return;
-              }
-
-              emit(AuthAuthenticated(profile));
-            },
-            onError: (Object error, StackTrace _) {
-              emit(AuthBlocked(message: _messageForError(error)));
-            },
-          );
+          .listen(_onProfile, onError: _onProfileFailed);
+      if (isKnown) await _profileService.ensureProfileShell(user);
     } on Object catch (error) {
-      emit(AuthBlocked(message: _messageForError(error)));
+      if (turn == _turn) _onProfileFailed(error);
     }
+  }
+
+  void _onProfile(UserProfile profile) {
+    final user = _authService.currentUser;
+    if (user == null) {
+      emit(const AuthSignedOut());
+    } else if (profile.needsUsername) {
+      emit(
+        AuthNeedsUsername(
+          uid: user.uid,
+          email: user.email,
+          displayName: profile.displayName ?? user.displayName,
+          photoUrl: profile.photoUrl ?? user.photoURL,
+        ),
+      );
+    } else {
+      emit(AuthAuthenticated(profile));
+    }
+  }
+
+  /// Not reaching the server is no reason to shut anyone out of what is on
+  /// their own phone. Being turned away by it is.
+  void _onProfileFailed(Object error, [StackTrace? _]) {
+    if (isClosed) return;
+    final uid = _authService.currentUser?.uid;
+    if (uid != null && _profileService.isDeleted(uid)) {
+      unawaited(_stopAtDeleted());
+      return;
+    }
+    final isRefused =
+        error is PushlogApiException &&
+        (error.statusCode == 401 || error.statusCode == 403);
+    if (state is AuthAuthenticated && !isRefused) return;
+    emit(AuthBlocked(message: _messageForError(error)));
   }
 
   String _messageForError(Object error) {

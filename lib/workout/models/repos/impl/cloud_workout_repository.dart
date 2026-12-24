@@ -1,14 +1,21 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:dartz/dartz.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pushlog/core/models/data/application_error.dart';
 import 'package:pushlog/core/services/pushlog_api_client.dart';
+import 'package:pushlog/workout/models/data/workout_preferences.dart';
 import 'package:pushlog/workout/models/data/workout_snapshot.dart';
 import 'package:pushlog/workout/models/repos/abs/workout_repository.dart';
 import 'package:pushlog/workout/models/repos/impl/local_workout_repository.dart';
+import 'package:pushlog/workout/models/repos/impl/workout_backup.dart';
 
+/// Keeps training on the phone, and backs it up.
+///
+/// The copy on the phone is always written first and always enough to run
+/// the app. The server is a backup and the way two devices meet, so losing
+/// signal costs nothing but the time of the last backup.
 class CloudWorkoutRepository implements WorkoutRepository {
   CloudWorkoutRepository({
     required this.localRepository,
@@ -20,55 +27,49 @@ class CloudWorkoutRepository implements WorkoutRepository {
   final FirebaseAuth auth;
   final PushlogApiClient api;
 
-  WorkoutSnapshot? _memorySnapshot;
+  /// Counts what this phone has saved, so a slow upload can tell that
+  /// something newer has been saved since it set off.
+  int _revision = 0;
+
+  /// Everyone who signs in gets one of their own. Nothing of the last
+  /// person's that is still waiting to go up can end up with the next.
+  WorkoutBackup? _backup;
+
+  @override
+  Future<Either<ApplicationError, WorkoutSnapshot>> loadFromPhone() async {
+    try {
+      final stored = await localRepository.loadSnapshot();
+      return Right(stored.normalized());
+    } on Exception catch (error, stackTrace) {
+      return _failed('load', error, stackTrace);
+    }
+  }
 
   @override
   Future<Either<ApplicationError, WorkoutSnapshot>> loadSnapshot() async {
+    final revision = _revision;
+    final backup = _backupOfWhoeverIsSignedIn()?..lookAgain();
+    final WorkoutSnapshot local;
     try {
-      final localSnapshot = (await localRepository.loadSnapshot()).normalized();
-      final user = auth.currentUser;
-      if (user == null) {
-        _memorySnapshot = localSnapshot;
-        return Right(localSnapshot);
-      }
-
-      Map<String, dynamic>? remoteJson;
-      try {
-        final response = await api.get('/v1/workout-snapshot');
-        final value = response['snapshot'];
-        if (value is Map) remoteJson = Map<String, dynamic>.from(value);
-      } on PushlogApiException catch (error) {
-        if (error.statusCode != 404) rethrow;
-      }
-      if (remoteJson == null) {
-        if (!localSnapshot.isEmpty) {
-          final seeded = await _pushRemote(localSnapshot);
-          _memorySnapshot = seeded;
-          return Right(seeded);
-        }
-
-        _memorySnapshot = localSnapshot;
-        return Right(localSnapshot);
-      }
-
-      final remoteSnapshot = WorkoutSnapshot.fromJson(remoteJson);
-
-      final chosen = localSnapshot.isEmpty
-          ? remoteSnapshot.copyWith(
-              lastSyncedAt: remoteSnapshot.lastSyncedAt ?? DateTime.now(),
-            )
-          : await _pushRemote(localSnapshot.mergeWith(remoteSnapshot));
-
-      await localRepository.saveSnapshot(chosen);
-      _memorySnapshot = chosen;
-      return Right(chosen);
+      final stored = await localRepository.loadSnapshot(scope: backup?.uid);
+      local = stored.normalized();
     } on Exception catch (error, stackTrace) {
+      return _failed('load', error, stackTrace);
+    }
+    if (backup == null) return Right(local);
+
+    try {
+      return Right(await _backUp(local, to: backup, revision: revision));
+    } on Exception catch (error, stackTrace) {
+      // Nothing on the phone and no way to reach the backup: there may well
+      // be a history, so do not present an empty one as if it were real.
+      if (local.isEmpty) return _failed('load', error, stackTrace);
       log(
-        'workout snapshot load error',
+        'workout backup unreachable, continuing from this phone',
         error: error,
         stackTrace: stackTrace,
       );
-      return Left(ApplicationError.storageError(error.toString()));
+      return Right(local);
     }
   }
 
@@ -76,90 +77,115 @@ class CloudWorkoutRepository implements WorkoutRepository {
   Future<Either<ApplicationError, WorkoutSnapshot>> saveSnapshot(
     WorkoutSnapshot snapshot,
   ) async {
+    final revision = ++_revision;
+    final backup = _backupOfWhoeverIsSignedIn();
     try {
-      final normalized = snapshot.normalized().copyWith(
-        updatedAt: DateTime.now(),
+      final mine = snapshot.normalized();
+      await localRepository.saveSnapshot(mine, scope: backup?.uid);
+      if (backup == null) return Right(mine);
+      return Right(
+        await _backUp(
+          mine,
+          to: backup,
+          revision: revision,
+          savedAt: DateTime.now(),
+        ),
       );
-      await localRepository.saveSnapshot(normalized);
-
-      final user = auth.currentUser;
-      if (user == null) {
-        _memorySnapshot = normalized;
-        return Right(normalized);
-      }
-
-      final synced = await _pushRemote(normalized);
-      _memorySnapshot = synced;
-      return Right(synced);
     } on Exception catch (error, stackTrace) {
-      log(
-        'workout snapshot save error',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      return Left(ApplicationError.storageError(error.toString()));
+      return _failed('save', error, stackTrace);
     }
   }
 
   @override
   Future<Either<ApplicationError, WorkoutSnapshot>> resetSnapshot() async {
-    const empty = WorkoutSnapshot();
-    await localRepository.resetScopedData();
-    return saveSnapshot(empty);
+    final now = DateTime.now();
+    final cleared = WorkoutSnapshot(
+      // Changed now, so that no other phone brings the old plan back.
+      preferences: WorkoutPreferences.startingOver(at: now),
+      historyClearedAt: now,
+      updatedAt: now,
+    );
+    // An upload that is still under way must not put any of it back.
+    _revision++;
+    try {
+      await localRepository.resetScopedData();
+      await localRepository.saveSnapshot(cleared);
+      return Right(cleared);
+    } on Exception catch (error, stackTrace) {
+      return _failed('reset', error, stackTrace);
+    }
+  }
+
+  @override
+  Future<Either<ApplicationError, Unit>> clearLocal({
+    required String uid,
+  }) async {
+    // Here too, an upload that is still under way must not undo it.
+    _revision++;
+    try {
+      await localRepository.resetScopedData(scope: uid);
+      return const Right(unit);
+    } on Exception catch (error, stackTrace) {
+      return _failed('clear', error, stackTrace);
+    }
   }
 
   @override
   Future<Either<ApplicationError, String>> exportJson() async {
     try {
-      final snapshot =
-          _memorySnapshot ??
-          (await loadSnapshot()).getOrElse(
-            () => const WorkoutSnapshot(),
-          );
-      return Right(
-        const JsonEncoder.withIndent('  ').convert(
-          snapshot.toJson(),
-        ),
-      );
+      // The copy on the phone is written before anything else, so there is
+      // never more to be had elsewhere.
+      final snapshot = await localRepository.loadSnapshot();
+      return Right(snapshot.normalized().toPrettyJson());
     } on Exception catch (error, stackTrace) {
-      log(
-        'workout export error',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      return Left(ApplicationError.storageError(error.toString()));
+      return _failed('export', error, stackTrace);
     }
   }
 
-  Future<WorkoutSnapshot> _pushRemote(WorkoutSnapshot snapshot) async {
-    final syncedAt = DateTime.now();
-    final remoteSnapshot = snapshot.copyWith(
-      lastSyncedAt: syncedAt,
+  WorkoutBackup? _backupOfWhoeverIsSignedIn() {
+    final uid = auth.currentUser?.uid;
+    if (uid == null) return _backup = null;
+    final last = _backup;
+    if (last != null && last.uid == uid) return last;
+    return _backup = WorkoutBackup(
+      uid: uid,
+      api: api,
+      isSignedIn: () => auth.currentUser?.uid == uid,
     );
-
-    final now = DateTime.now();
-    await api.put(
-      '/v1/workout-snapshot',
-      body: {
-        'snapshot': remoteSnapshot.toJson(),
-        'clientContext': {
-          'dayKey': _dayKey(now),
-          'weekKey': _dayKey(
-            DateTime(now.year, now.month, now.day).subtract(
-              Duration(days: now.weekday - 1),
-            ),
-          ),
-        },
-      },
-    );
-    await localRepository.saveSnapshot(remoteSnapshot);
-    return remoteSnapshot;
   }
 
-  String _dayKey(DateTime date) {
-    final year = date.year.toString().padLeft(4, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final day = date.day.toString().padLeft(2, '0');
-    return '$year-$month-$day';
+  /// Brings [mine] and the server's copy together, and keeps the result on
+  /// this phone too.
+  Future<WorkoutSnapshot> _backUp(
+    WorkoutSnapshot mine, {
+    required WorkoutBackup to,
+    required int revision,
+    DateTime? savedAt,
+  }) => to.inTurn(() async {
+    // Something newer is waiting its turn and carries this with it.
+    if (revision != _revision) return mine;
+    final uploaded = await to.keep(mine, savedAt: savedAt);
+    if (uploaded == null) return mine;
+    // Nothing an older app did here is left to send.
+    final kept = uploaded.copyWith(updatedAt: () => null);
+    // A set logged while this was in the air is already on the phone. Writing
+    // the uploaded copy over it would lose that set.
+    if (revision == _revision) {
+      await localRepository.saveSnapshot(kept, scope: to.uid);
+    }
+    return kept;
+  });
+
+  Left<ApplicationError, T> _failed<T>(
+    String action,
+    Exception error,
+    StackTrace stackTrace,
+  ) {
+    log('workout $action error', error: error, stackTrace: stackTrace);
+    return Left(
+      error is PushlogApiException
+          ? ApplicationError(message: error.message, code: error.code)
+          : ApplicationError.storageError(error.toString()),
+    );
   }
 }

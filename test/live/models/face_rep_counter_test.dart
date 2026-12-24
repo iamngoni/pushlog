@@ -1,4 +1,4 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'package:glados/glados.dart';
 import 'package:pushlog/live/models/face_rep_counter.dart';
 
 /// Frame width used throughout. Wide enough that a baseline-sized face is
@@ -12,10 +12,12 @@ void main() {
   late FaceRepCounter counter;
   late DateTime clock;
 
-  setUp(() {
+  void setUpCounter() {
     counter = FaceRepCounter();
     clock = DateTime(2026, 8, 21, 6);
-  });
+  }
+
+  setUp(setUpCounter);
 
   /// Feeds one frame, advancing the clock so reps are never debounced away
   /// unless a test means them to be.
@@ -248,7 +250,7 @@ void main() {
       feed(_topWidth * 2.2);
       final tick = feed(_topWidth);
 
-      expect(tick.depthRatio, 1.0);
+      expect(tick.depth, 100);
     });
 
     test('scores a barely-deep-enough rep near the bottom', () {
@@ -257,7 +259,7 @@ void main() {
       feed(_topWidth * 1.5);
       final tick = feed(_topWidth);
 
-      expect(tick.depthRatio, closeTo(0.09, 0.02));
+      expect(tick.depth, 50);
     });
 
     test('measures the deepest point, not the last frame before rising', () {
@@ -267,9 +269,48 @@ void main() {
       feed(_topWidth * 1.6);
       final tick = feed(_topWidth);
 
-      expect(tick.depthRatio, 1.0);
+      expect(tick.depth, 100);
     });
   });
+
+  test('times a rep from leaving the top to being back there', () {
+    calibrate();
+
+    feed(_topWidth * 1.2, step: const Duration(milliseconds: 500));
+    feed(_topWidth * 1.9, step: const Duration(milliseconds: 900));
+    final tick = feed(_topWidth);
+
+    expect(tick.countedRep, isTrue);
+    expect(tick.repTime, const Duration(milliseconds: 2400));
+  });
+
+  test('says so once, on the way back up, when a rep was too shallow', () {
+    calibrate();
+
+    expect(feed(_topWidth * 1.35).missedRep, isFalse);
+    expect(feed(_topWidth).missedRep, isTrue);
+    expect(feed(_topWidth).missedRep, isFalse);
+    expect(counter.reps, 0);
+  });
+
+  Glados(any.listWithLengthInRange(1, 30, any.doubleInRange(1, 2.4))).test(
+    'counts every dip that is deep enough, and no other',
+    (dips) {
+      setUpCounter();
+      calibrate();
+      var deepEnough = 0;
+      for (final dip in dips) {
+        feed(_topWidth * dip);
+        final tick = feed(_topWidth);
+        final isDeep = dip >= counter.downRatio;
+        if (isDeep) deepEnough++;
+        expect(tick.countedRep, isDeep);
+        expect(tick.depth != null, isDeep);
+        if (isDeep) expect(tick.depth, inInclusiveRange(45, 100));
+      }
+      expect(counter.reps, deepEnough);
+    },
+  );
 
   group('manual adjustment and session state', () {
     test('manual additions do not disturb the state machine', () {

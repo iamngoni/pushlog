@@ -18,17 +18,50 @@ import java.time.ZoneId
 class HealthConnectWorkoutWriter(private val context: Context) {
     data class HeartRateSample(val sampledAtEpochMilliseconds: Long, val bpm: Double)
 
-    val permissions = setOf(
-        HealthPermission.getWritePermission(ExerciseSessionRecord::class),
-        HealthPermission.getWritePermission(HeartRateRecord::class),
-        HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class),
-    )
+    private val workouts = HealthPermission.getWritePermission(ExerciseSessionRecord::class)
+    private val heartRate = HealthPermission.getWritePermission(HeartRateRecord::class)
+    private val calories = HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class)
+
+    /** All that is asked for. Saving a workout only takes the first. */
+    val permissions = setOf(workouts, heartRate, calories)
 
     fun isAvailable(): Boolean =
         HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
 
-    suspend fun hasPermissions(): Boolean =
-        isAvailable() && client().permissionController.getGrantedPermissions().containsAll(permissions)
+    /** Whether workouts may be saved. Heart rate and calories go along if they may be too. */
+    suspend fun isAllowed(): Boolean = isAvailable() && isEnough(granted())
+
+    fun isEnough(granted: Set<String>): Boolean = workouts in granted
+
+    suspend fun savePhoneWorkout(
+        externalId: String,
+        reps: Int,
+        durationMilliseconds: Long,
+        endedAtEpochMilliseconds: Long,
+        effortScore: Int?,
+    ): Boolean {
+        if (reps <= 0 || externalId.isBlank() || !isAllowed()) return false
+
+        val end = Instant.ofEpochMilli(endedAtEpochMilliseconds)
+        val phone = Device(
+            type = Device.TYPE_PHONE,
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+        )
+        client().insertRecords(
+            listOf(
+                session(
+                    externalId = externalId,
+                    device = phone,
+                    start = end.minusMillis(maxOf(durationMilliseconds, 1_000)),
+                    end = end,
+                    reps = reps,
+                    effortScore = effortScore,
+                ),
+            ),
+        )
+        return true
+    }
 
     suspend fun saveWatchWorkout(
         externalId: String,
@@ -39,7 +72,9 @@ class HealthConnectWorkoutWriter(private val context: Context) {
         activeCalories: Double,
         effortScore: Int?,
     ): Boolean {
-        if (reps <= 0 || externalId.isBlank() || !hasPermissions()) return false
+        if (reps <= 0 || externalId.isBlank() || !isAvailable()) return false
+        val granted = granted()
+        if (!isEnough(granted)) return false
 
         val end = Instant.ofEpochMilli(endedAtEpochMilliseconds)
         val startCandidate = Instant.ofEpochMilli(startedAtEpochMilliseconds)
@@ -50,33 +85,14 @@ class HealthConnectWorkoutWriter(private val context: Context) {
             manufacturer = "Wear OS",
             model = "Paired watch",
         )
-        val sessionMetadata = Metadata.activelyRecorded(
-            device = watch,
-            clientRecordId = externalId,
-            clientRecordVersion = 1,
-        )
-        val pushUps = ExerciseSegment(
-            startTime = start,
-            endTime = end,
-            segmentType = ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT,
-            repetitions = reps,
-        )
         val records = mutableListOf<Record>(
-            ExerciseSessionRecord(
-                startTime = start,
-                startZoneOffset = zoneRules.getOffset(start),
-                endTime = end,
-                endZoneOffset = zoneRules.getOffset(end),
-                metadata = sessionMetadata,
-                exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS,
-                title = "Push-ups",
-                notes = buildString {
-                    append("$reps push-ups · Wear OS")
-                    if (effortScore != null && effortScore in 1..10) {
-                        append(" · effort $effortScore/10")
-                    }
-                },
-                segments = listOf(pushUps),
+            session(
+                externalId = externalId,
+                device = watch,
+                start = start,
+                end = end,
+                reps = reps,
+                effortScore = effortScore,
             ),
         )
 
@@ -92,7 +108,7 @@ class HealthConnectWorkoutWriter(private val context: Context) {
             .distinctBy { it.time }
             .sortedBy { it.time }
             .toList()
-        if (samples.isNotEmpty()) {
+        if (samples.isNotEmpty() && heartRate in granted) {
             records += HeartRateRecord(
                 startTime = start,
                 startZoneOffset = zoneRules.getOffset(start),
@@ -106,7 +122,7 @@ class HealthConnectWorkoutWriter(private val context: Context) {
                 ),
             )
         }
-        if (activeCalories > 0) {
+        if (activeCalories > 0 && calories in granted) {
             records += TotalCaloriesBurnedRecord(
                 startTime = start,
                 startZoneOffset = zoneRules.getOffset(start),
@@ -125,11 +141,49 @@ class HealthConnectWorkoutWriter(private val context: Context) {
         return true
     }
 
+    private fun session(
+        externalId: String,
+        device: Device,
+        start: Instant,
+        end: Instant,
+        reps: Int,
+        effortScore: Int?,
+    ): ExerciseSessionRecord {
+        val zoneRules = ZoneId.systemDefault().rules
+        val count = if (reps == 1) "1 push-up" else "$reps push-ups"
+        val effort = if (effortScore != null && effortScore in 1..10) ", effort $effortScore of 10" else ""
+        return ExerciseSessionRecord(
+            startTime = start,
+            startZoneOffset = zoneRules.getOffset(start),
+            endTime = end,
+            endZoneOffset = zoneRules.getOffset(end),
+            metadata = Metadata.activelyRecorded(
+                device = device,
+                clientRecordId = externalId,
+                clientRecordVersion = 1,
+            ),
+            exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS,
+            title = "Push-ups",
+            notes = count + effort,
+            segments = listOf(
+                ExerciseSegment(
+                    startTime = start,
+                    endTime = end,
+                    segmentType = ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT,
+                    repetitions = reps,
+                ),
+            ),
+        )
+    }
+
     private fun Instant.coerceIn(start: Instant, end: Instant): Instant = when {
         this < start -> start
         this > end -> end
         else -> this
     }
+
+    private suspend fun granted(): Set<String> =
+        client().permissionController.getGrantedPermissions()
 
     private fun client(): HealthConnectClient = HealthConnectClient.getOrCreate(context)
 }

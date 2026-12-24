@@ -35,6 +35,8 @@ pub enum VerifyError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FirebaseClaims {
     pub sub: String,
+    /// When Firebase made the token, in seconds since 1970.
+    pub issued_at: i64,
     pub email: Option<String>,
     pub name: Option<String>,
     pub picture: Option<String>,
@@ -64,6 +66,7 @@ pub(crate) struct RawClaims {
     sub: Option<String>,
     aud: Option<String>,
     iss: Option<String>,
+    iat: Option<i64>,
     exp: Option<i64>,
     email: Option<String>,
     name: Option<String>,
@@ -129,8 +132,9 @@ pub(crate) fn verify_signature(
         .map_err(|_| VerifyError::BadSignature)
 }
 
-/// Confirms audience, issuer, subject, and expiry. `now` is injected so
-/// tests can pin the clock instead of racing a live token's expiry.
+/// Confirms audience, issuer, subject, issue time, and expiry. `now` is
+/// injected so tests can pin the clock instead of racing a live token's
+/// expiry.
 pub(crate) fn validate_claims(
     claims: &RawClaims,
     project_id: &str,
@@ -148,12 +152,14 @@ pub(crate) fn validate_claims(
     if claims.iss.as_deref() != Some(expected_issuer.as_str()) {
         return Err(VerifyError::InvalidClaims);
     }
+    let issued_at = claims.iat.ok_or(VerifyError::InvalidClaims)?;
     let exp = claims.exp.ok_or(VerifyError::InvalidClaims)?;
     if exp <= now_unix {
         return Err(VerifyError::InvalidClaims);
     }
     Ok(FirebaseClaims {
         sub: sub.to_string(),
+        issued_at,
         email: claims.email.clone(),
         name: claims.name.clone(),
         picture: claims.picture.clone(),
@@ -233,6 +239,7 @@ mod tests {
             "sub": "user-123",
             "aud": "pushlog-app",
             "iss": "https://securetoken.google.com/pushlog-app",
+            "iat": now - 60,
             "exp": now + 3600,
             "email": "user@example.test",
             "name": "Test Pusher",
@@ -301,6 +308,7 @@ mod tests {
         let claims =
             validate_claims(&decoded.claims, "pushlog-app", now).expect("claims are valid");
         assert_eq!(claims.sub, "user-123");
+        assert_eq!(claims.issued_at, now - 60);
         assert_eq!(claims.email.as_deref(), Some("user@example.test"));
     }
 
@@ -353,6 +361,18 @@ mod tests {
         let now = 1_700_000_000;
         let mut claims = valid_claims(now);
         claims["exp"] = serde_json::json!(now - 1);
+        let raw: RawClaims = serde_json::from_value(claims).unwrap();
+        assert_eq!(
+            validate_claims(&raw, "pushlog-app", now).unwrap_err(),
+            VerifyError::InvalidClaims
+        );
+    }
+
+    #[test]
+    fn claims_are_rejected_when_they_do_not_say_when_they_were_issued() {
+        let now = 1_700_000_000;
+        let mut claims = valid_claims(now);
+        claims.as_object_mut().unwrap().remove("iat");
         let raw: RawClaims = serde_json::from_value(claims).unwrap();
         assert_eq!(
             validate_claims(&raw, "pushlog-app", now).unwrap_err(),

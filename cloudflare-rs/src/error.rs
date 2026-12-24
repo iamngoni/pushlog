@@ -9,7 +9,7 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 use worker::{Request, Response, Result};
 
-const MAXIMUM_JSON_BODY_BYTES: usize = 1_000_000;
+const MAXIMUM_JSON_BODY_BYTES: usize = 2_500_000;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{message}")]
@@ -43,8 +43,9 @@ pub type ApiResult<T> = std::result::Result<T, ApiError>;
 
 /// Reads and parses a bounded JSON body before any domain side effect.
 ///
-/// Cloudflare's platform limit is intentionally not our application limit:
-/// one megabyte is sufficient for the largest accepted workout snapshot.
+/// Cloudflare's platform limit is intentionally not our application limit.
+/// This one is above the largest accepted workout snapshot, so that someone
+/// with too long a history hears that and not that a request was too large.
 pub async fn json_body<T: DeserializeOwned>(request: &mut Request) -> ApiResult<T> {
     let bytes = request
         .bytes()

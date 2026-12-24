@@ -25,7 +25,7 @@
     "@type": "WebPage",
     "name": "Pushlog Privacy Policy",
     "url": "https://pushlog.iamngoni.dev/privacy/",
-    "dateModified": "2026-12-21",
+    "dateModified": "2026-12-24",
     "isPartOf": {
       "@type": "WebSite",
       "name": "Pushlog",
@@ -54,7 +54,7 @@
       <p class="eyebrow">Legal</p>
       <h1>Privacy policy</h1>
       <p>This policy explains what data Pushlog uses, why it uses it, and how to export or delete it.</p>
-      <div class="meta-line">Effective 28 August 2026 · Last updated 21 December 2026</div>
+      <div class="meta-line">Effective 28 August 2026 · Last updated 24 December 2026</div>
     </header>
 
     <div class="legal-layout">
@@ -81,19 +81,20 @@
         <p>When you sign in with Apple or Google, we receive the account identifier needed to authenticate you and, when the provider makes them available, your email address, name, and profile photo. You may also choose a Pushlog username. Your email is not shown to other Pushlog users.</p>
 
         <h3>Training and preference data</h3>
-        <p>We store the training record you create, including completed rep counts, session dates and times, session duration, manual adjustments, effort level, the latest heart-rate and active-calorie summaries recorded for a live session, progress totals, plan settings, reminder preferences, and sync timestamps. This lets Pushlog restore your record across devices and calculate your progress.</p>
+        <p>We store the training record you create, including completed rep counts, session dates and times, session duration, manual adjustments, effort level, the latest heart-rate and active-calorie summaries recorded for a live session, whether a session was saved to a health app, progress totals, plan settings, reminder preferences, and sync timestamps. For each rep counted by the camera, we also store how far down you went, as a percentage, and how long the rep took. This lets Pushlog restore your record across devices, draw each of your sets, and calculate your progress.</p>
 
         <h3>Body weight</h3>
         <p>Logging body weight is optional. If you use it, we store each weigh-in with its date, your preferred unit, your goal, and your sharing choices, so Pushlog can sync them across your devices and show them beside your training. <strong>Weight sharing is off by default.</strong> If you turn on progress sharing, accepted friends can see your goal, your number of weigh-ins, and how much your weight changed over the last 28 days. They see your latest weight only if you also turn on a second setting. You can turn sharing off at any time.</p>
 
         <h3>Friends and notifications</h3>
-        <p>If you use optional friend features, we store usernames, friend requests, friend links, leaderboard totals, blocks, and safety reports you submit. Accepted friends can view each other's shared workout record, including session rep count, time, duration, effort level, manual adjustments, and available heart-rate and active-calorie summaries. Your email address, settings, messaging token, and safety reports are not shown to friends. If you enable notifications, we store a device messaging token, platform and time zone, notification preferences, and a history of Pushlog notifications so they can be delivered and shown consistently.</p>
+        <p>If you use optional friend features, we store usernames, friend requests, friend links, leaderboard totals, blocks, and safety reports you submit. Accepted friends can see your username, name, and profile photo, your totals, your run of days, and each of your sets: how many reps, when it was, and whether they were counted by the camera or added by hand. <strong>How long a set took, how hard it was, your heart rate, the energy you burned, and how far down each rep went are not shared with anyone.</strong> People who are not your friends can find you by your username. They see that and your profile photo, and nothing about your training. Your email address, settings, messaging token, and safety reports are not shown to other users. If you enable notifications, we store a device messaging token, platform and time zone, notification preferences, and a history of Pushlog notifications so they can be delivered and shown consistently.</p>
 
         <h3>Camera processing</h3>
-        <p>The optional live counter uses the front camera to detect the size of a face and count movement. <strong>Camera frames are processed on your device in real time and are not saved, uploaded, or added to your account.</strong> You can use manual entry instead.</p>
+        <p>The optional live counter uses the front camera to detect the size of a face and count movement. <strong>Camera frames are processed on your device in real time and are not saved, uploaded, or added to your account.</strong> Only the result is kept: the number of reps, how far down each one went, and how long it took. While you count, Pushlog also reads the phone's motion sensor to tell whether the phone is lying flat. That reading is not stored. You can use manual entry instead.</p>
 
         <h3>Apple Health, Health Connect, and watch sensors</h3>
-        <p>Health access is optional and is requested only when you enable it. Pushlog can write completed workouts to Apple Health or Health Connect. A connected watch may read heart rate and active energy during a live workout so those metrics can be shown during the session and written to the health store. Pushlog stores only the latest heart-rate value and active-calorie total saved with the workout session, not the underlying stream of sensor samples. These summaries are included in cloud sync and are visible to accepted friends. Pushlog does not use health information for advertising, marketing, or data brokerage.</p>
+        <p>Health access is optional and is requested only when you enable it. Pushlog can write completed workouts to Apple Health or Health Connect. A connected watch may read heart rate and active energy during a live workout so those metrics can be shown during the session and written to the health store. Pushlog stores only the latest heart-rate value and active-calorie total saved with the workout session, not the underlying stream of sensor samples. These summaries are included in cloud sync, and no other Pushlog user can see them. Pushlog does not use health information for advertising, marketing, or data brokerage.</p>
+        <p>A connected watch keeps a copy of today's reps and target so it can show them, and holds any reps you add there until your phone has them. Signing out on the phone removes that copy from the watch.</p>
 
         <h3>Diagnostics and reliability</h3>
         <p>Production versions use Sentry to receive crash reports, error details, performance traces, and technical context such as the app version, operating system, device model, and screen or API route involved. Sentry is configured not to collect default personally identifiable information, and Pushlog does not attach your account identity to Sentry events. Diagnostic data is used only to investigate failures, maintain security, and improve reliability.</p>
@@ -132,12 +133,12 @@
           <li><strong>Body weight:</strong> skip it entirely, or change what friends can see under <strong>You → Weight</strong>.</li>
           <li><strong>Notifications:</strong> turn individual Pushlog reminders off and revoke notification access in device settings.</li>
           <li><strong>Friends:</strong> do not add friends, or remove an existing connection.</li>
-          <li><strong>Export:</strong> use <strong>You → Data → Export JSON</strong> to share a copy of your Pushlog record.</li>
-          <li><strong>Delete:</strong> use <strong>You → Account → Delete account</strong>, or follow the <a href="/delete-account/">online deletion instructions</a>.</li>
+          <li><strong>Export:</strong> use <strong>You → Your data → Export a copy</strong> to save or share your Pushlog record. Versions before 1.3.0 call it <strong>Export JSON</strong>.</li>
+          <li><strong>Delete:</strong> use <strong>You → Account → Delete my account</strong>, or follow the <a href="/delete-account/">online deletion instructions</a>.</li>
         </ul>
 
         <h2 id="retention">6. Retention and security</h2>
-        <p>Account and cloud training data are generally kept while your account remains active. When account deletion completes, Pushlog removes the account data held in its cloud database and requests deletion of the Pushlog sign-in account. We may retain limited safety-report or security information where law requires it, to resolve a dispute, or to protect the service from abuse.</p>
+        <p>Account and cloud training data are generally kept while your account remains active. When account deletion completes, Pushlog removes the account data held in its cloud database and requests deletion of the Pushlog sign-in account. It keeps the account identifier for one day, so that another device that is still signed in cannot put the data back. We may retain limited safety-report or security information where law requires it, to resolve a dispute, or to protect the service from abuse.</p>
         <p>Pushlog uses encrypted network connections and access controls, and limits cloud API access to an authenticated account. No system is perfectly secure; please protect access to your Apple or Google account and contact us if you suspect unauthorized access.</p>
         <p>Providers may process data in countries other than your own. When required, we rely on provider terms and lawful safeguards for international processing.</p>
 
