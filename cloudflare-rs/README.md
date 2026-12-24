@@ -153,8 +153,8 @@ The signal can go in between those two, and before 1.3.0 the sign-in was often
 too old for Firebase to delete. An hour later that person looks new here, and a
 phone of theirs would send back all that they had deleted. So a phone that hears
 of the deletion makes a note of its own (`ProfileService.isDeleted`), whether it
-asked for it or was turned away. It then opens on a page with two ways on, and
-nothing it has goes up again:
+asked for it or was turned away when it was started. It then opens on a page with
+two ways on, and nothing it has goes up again:
 
 - Finish deleting. While there still is a sign-in, that asks for
   `DELETE /v1/account` once more, for whatever another phone has sent since, and
@@ -162,8 +162,8 @@ nothing it has goes up again:
   has picked that name since. Then nothing is deleted, and the phone opens it.
 - Sign out. That takes the old copy off the phone, so they can start again.
 
-A phone that is first started more than an hour later has heard nothing, and does
-send everything back.
+A phone that is first started more than an hour later, or left open until then,
+has made no such note, and does send everything back.
 
 When someone asks for it by email, delete the sign-in in the Firebase console
 first, so that no new token can be made. Then run both of these against the live

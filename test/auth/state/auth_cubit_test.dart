@@ -198,6 +198,69 @@ void main() {
     ]),
   );
 
+  group('on the page that asks for a name', () {
+    late Completer<UsernameClaimResult> answer;
+    late AuthCubit cubit;
+
+    setUp(() async {
+      answer = Completer();
+      when(
+        () => profileService.ensureProfileShell(any()),
+      ).thenAnswer((_) async {});
+      when(
+        () => profileService.watchProfile('uid-123'),
+      ).thenAnswer((_) => Stream.value(const UserProfile(uid: 'uid-123')));
+      when(
+        () => profileService.claimUsername(
+          user: user,
+          username: any(named: 'username'),
+        ),
+      ).thenAnswer((_) => answer.future);
+      when(authService.signOut).thenAnswer((_) async {});
+      cubit = AuthCubit(
+        authService: authService,
+        profileService: profileService,
+        reminderService: reminderService,
+        alertService: alertService,
+        watchService: watchService,
+        workoutRepository: workoutRepository,
+        weightRepository: weightRepository,
+      );
+      await pumpEventQueue();
+      expect(cubit.state, isA<AuthNeedsUsername>());
+    });
+
+    tearDown(() => cubit.close());
+
+    test('says why a name could not be had', () async {
+      unawaited(cubit.claimUsername('maya'));
+      answer.complete(const UsernameClaimResult.failure('Taken.'));
+      await pumpEventQueue();
+      expect(
+        cubit.state,
+        isA<AuthNeedsUsername>()
+            .having((state) => state.message, 'message', 'Taken.')
+            .having((state) => state.isSubmitting, 'isSubmitting', isFalse),
+      );
+    });
+
+    test('does not come back for someone who has signed out', () async {
+      unawaited(cubit.claimUsername('maya'));
+      await cubit.signOut();
+      when(() => authService.currentUser).thenReturn(null);
+      final left = cubit.state;
+      answer.complete(const UsernameClaimResult.failure('No signal.'));
+      await pumpEventQueue();
+      expect(cubit.state, left);
+    });
+
+    test('can always be left', () async {
+      when(() => authService.currentUser).thenReturn(null);
+      await cubit.signOut();
+      expect(cubit.state, const AuthSignedOut());
+    });
+  });
+
   testWidgets('signing out does not wait long for a server out of reach', (
     tester,
   ) async {

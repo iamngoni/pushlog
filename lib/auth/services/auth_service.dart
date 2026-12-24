@@ -118,7 +118,9 @@ class AuthService {
         message: 'No signed-in account to delete.',
       );
     }
-    final signedInAt = user.metadata.lastSignInTime;
+    // On this phone, that is. The account also knows about others, and what
+    // someone did there says nothing about who is holding this one.
+    final signedInAt = (await user.getIdTokenResult()).authTime;
     if (signedInAt != null &&
         DateTime.now().difference(signedInAt).abs() <
             const Duration(minutes: 3)) {

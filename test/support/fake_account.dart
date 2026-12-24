@@ -106,8 +106,8 @@ class FakePerson extends Fake implements User {
   }
 
   @override
-  UserMetadata get metadata =>
-      UserMetadata(0, signedInAt.millisecondsSinceEpoch);
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) async =>
+      FakeToken(signedInAt);
 
   @override
   List<UserInfo> get providerData => const [];
@@ -154,6 +154,13 @@ class FakePerson extends Fake implements User {
 }
 
 class FakeCredential extends Fake implements UserCredential {}
+
+class FakeToken extends Fake implements IdTokenResult {
+  FakeToken(this.authTime);
+
+  @override
+  final DateTime? authTime;
+}
 
 class FakeGoogle extends Fake implements GoogleSignIn {
   @override

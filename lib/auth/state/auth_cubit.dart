@@ -94,6 +94,8 @@ class AuthCubit extends Cubit<AuthState> {
           .timeout(alertPatience, onTimeout: () => false);
     }
     await _authService.signOut();
+    // Firebase has nothing to say when there was nobody to sign out.
+    if (uid == null) emit(const AuthSignedOut());
     if (uid != null && _profileService.isDeleted(uid)) {
       // They may come back with the same sign-in, to start again.
       await _clearThisPhone(uid);
@@ -187,6 +189,8 @@ class AuthCubit extends Cubit<AuthState> {
       user: user,
       username: username,
     );
+    // They need not have waited for it.
+    if (isClosed || _authService.currentUser?.uid != user.uid) return;
     if (!result.success) {
       emit(
         currentState.copyWith(

@@ -6,6 +6,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pushlog/auth/services/auth_service.dart';
 
+import '../../support/fake_account.dart';
+
 class _MockFirebaseAuth extends Mock implements FirebaseAuth {}
 
 class _MockGoogleSignIn extends Mock implements GoogleSignIn {}
@@ -79,6 +81,31 @@ void main() {
     Matcher failsWith(String code) => throwsA(
       isA<FirebaseAuthException>().having((error) => error.code, 'code', code),
     );
+
+    test('asks who it is, unless they have only just said so', () async {
+      final now = DateTime.now();
+      var timesAsked = 0;
+      when(() => user.reauthenticateWithProvider(any())).thenAnswer((_) async {
+        timesAsked++;
+        return _MockUserCredential();
+      });
+      for (final (signedInAt, times) in [
+        (now, 0),
+        (now.subtract(const Duration(minutes: 2)), 0),
+        (now.subtract(const Duration(minutes: 4)), 1),
+        // The clock on this phone is behind.
+        (now.add(const Duration(minutes: 2)), 0),
+        (now.add(const Duration(hours: 1)), 1),
+        (null, 1),
+      ]) {
+        timesAsked = 0;
+        when(
+          () => user.getIdTokenResult(),
+        ).thenAnswer((_) async => FakeToken(signedInAt));
+        await service.confirmIdentity();
+        expect(timesAsked, times, reason: 'signed in at $signedInAt');
+      }
+    });
 
     test('asks them to sign in once more only when it has to', () async {
       answer(user.delete, [null]);
