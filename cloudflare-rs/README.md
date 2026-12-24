@@ -141,6 +141,16 @@ The app shows that as the account being deleted, and must not answer it by askin
 Firebase for a new token: for a moment there still is one to be had, because the
 app only deletes the sign-in once this has answered.
 
+When someone asks for it by email, delete the sign-in in the Firebase console
+first, so that no new token can be made. Then run both of these against the live
+database:
+
+```sql
+INSERT OR REPLACE INTO deleted_accounts (uid, deleted_at)
+VALUES ('<uid>', unixepoch());
+DELETE FROM users WHERE uid = '<uid>';
+```
+
 ## Verification and deployment
 
 ```sh
